@@ -32,12 +32,20 @@ On Fedora, the equivalent packages include `libpcap-devel`, `libcap`, `python3-g
 Use the same packages on Arch Linux and CachyOS. On x86-64, install the toolchain and desktop dependencies with pacman:
 
 ```bash
-sudo pacman -Syu --needed base-devel git dotnet-sdk libpcap libcap \
+sudo pacman -Syu --needed base-devel git dotnet-sdk aspnet-targeting-pack libpcap libcap \
   python-gobject python-cairo gtk3 webkit2gtk-4.1 xorg-xprop
 dotnet --list-sdks
 ```
 
 Use a .NET 10 SDK (look for a `10.0.x` entry), or a newer SDK that can target .NET 10. The build restores dependencies from NuGet before packaging. Wine or Proton is needed separately to run the game.
+
+Arch ships the ASP.NET Core reference assemblies and metadata in the separate `aspnet-targeting-pack` package. Cube Radar uses that pack to build its dashboard, even though the packaged app includes the runtime. If you already installed the SDK and get `NETSDK1226` for `Microsoft.AspNetCore.App`, run:
+
+```bash
+sudo pacman -Syu --needed dotnet-sdk aspnet-targeting-pack
+```
+
+If the matching pack is installed and the error persists, try the [complete .NET 10 SDK from Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0). Put its directory first in `PATH` and use `dotnet --info` to confirm the SDK path before rerunning the build. Workload updates are unnecessary for Cube Radar.
 
 From the repository checkout, build and unpack the x86-64 archive:
 
