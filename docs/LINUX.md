@@ -19,7 +19,7 @@ The helper links to system libpcap and drops its capabilities after opening the 
 
 ## Desktop and capture
 
-- The GTK panel uses an ordinary title bar and can move independently of the floating radar. The X11 desktop saves both positions and recovers windows whose monitor was disconnected. Use **Move radar** to enable HUD input and drag its header, then toggle the button off to restore click-through.
+- The GTK panel uses an ordinary title bar and can move independently of the floating radar. The X11 desktop saves both positions and recovers windows whose monitor was disconnected. The HUD starts near the right edge of the primary monitor. Use **Move radar** to reveal the **Drag to move** handle, drag it to the desired position, then toggle **Move radar** off to restore click-through. The HUD remembers its position. Use **Reset radar position** to return it to the default location.
 - The HUD requires X11 or XWayland. On KDE it requests the critical-notification window type before it maps, provided `xprop` is installed. The normal panel can be covered by an active fullscreen game. `--software-rendering` disables WebKit hardware acceleration. `--no-overlay` disables the HUD, and `--no-browser` suppresses the panel. Use both for headless operation.
 - `cuberadar devices` lists capture interfaces and `cuberadar conns` shows recognized game processes and connections. Use `--device INTERFACE` when discovery cannot choose an adapter. A sandboxed game may need access to the host network namespace. Replay uses system libpcap without capture privileges.
 - Linux keeps data in `${XDG_DATA_HOME:-$HOME/.local/share}/cuberadar`. The `config/` subdirectory accepts configuration overrides. Updates are manual.

@@ -85,15 +85,25 @@ def web_view(hud=False):
     return view
 
 
+def place_hud_at_default(window, width, height, monitor):
+    if monitor is None:
+        return
+    area = monitor.get_workarea()
+    window.move(max(area.x, area.x + area.width - width - 24),
+                area.y + max(0, min(300, area.height - height)))
+
+
 def restore(window, name, width, height):
     saved = positions.get(name)
     valid = isinstance(saved, list) and len(saved) == 4 and all(
         type(value) is int and -100000 < value < 100000 for value in saved)
     if not valid:
         saved = [0, 0, width, height]
-        window.set_position(Gtk.WindowPosition.CENTER)
+        if name == "panel":
+            window.set_position(Gtk.WindowPosition.CENTER)
     x, y, width, height = saved
-    monitor = display.get_monitor_at_point(x + 48, y + 20) or display.get_primary_monitor()
+    monitor = (display.get_monitor_at_point(x + 48, y + 20) if valid else display.get_primary_monitor())
+    monitor = monitor or display.get_monitor(0)
     if monitor is not None:
         area = monitor.get_workarea()
         width = max(200, min(width, area.width))
@@ -102,6 +112,8 @@ def restore(window, name, width, height):
             # Keep some title/header area reachable, including on displays with negative origins.
             window.move(max(area.x - width + 100, min(x, area.x + area.width - 100)),
                         max(area.y, min(y, area.y + area.height - 40)))
+        elif name == "hud":
+            place_hud_at_default(window, width, height, monitor)
     window.set_default_size(width, height)
 
     def save():
@@ -157,6 +169,7 @@ if mode != "panel":
     hud.set_skip_taskbar_hint(True)
     hud.set_skip_pager_hint(True)
     hud.set_focus_on_map(False)
+    hud.set_accept_focus(False)
     hud.set_app_paintable(True)
     visual = hud.get_screen().get_rgba_visual()
     if visual is not None:
@@ -164,16 +177,39 @@ if mode != "panel":
     save_hud = restore(hud, "hud", 310, 280)
     content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     grip = Gtk.EventBox()
-    grip.add(Gtk.Label(label="Move radar"))
-    grip.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    grip_label = Gtk.Label(label="Drag to move", margin_top=4, margin_bottom=4)
+    grip.add(grip_label)
+    grip_label.show()
+    grip.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
+                    Gdk.EventMask.BUTTON1_MOTION_MASK)
+    drag_origin = None
 
-    def drag(_widget, event):
+    def start_drag(_widget, event):
+        global drag_origin
         if event.button != 1:
             return False
-        hud.begin_move_drag(event.button, int(event.x_root), int(event.y_root), event.time)
+        x, y = hud.get_position()
+        drag_origin = (x - event.x_root, y - event.y_root)
         return True
 
-    grip.connect("button-press-event", drag)
+    def move_drag(_widget, event):
+        if drag_origin is None:
+            return False
+        x, y = drag_origin
+        # Move directly so the window manager need not start an interactive move for this HUD type.
+        hud.move(round(x + event.x_root), round(y + event.y_root))
+        return True
+
+    def end_drag(_widget, event):
+        global drag_origin
+        if event.button != 1 or drag_origin is None:
+            return False
+        drag_origin = None
+        return True
+
+    grip.connect("button-press-event", start_drag)
+    grip.connect("motion-notify-event", move_drag)
+    grip.connect("button-release-event", end_drag)
     content.pack_start(grip, False, False, 0)
     content.pack_start(web_view(hud=True), True, True, 0)
     hud.add(content)
@@ -191,17 +227,33 @@ if mode != "panel":
             print(f"KDE HUD stacking hint unavailable: {error}", file=sys.stderr, flush=True)
 
     edit = Gtk.ToggleButton(label="Move radar")
-    edit.set_tooltip_text("A fullscreen game can cover this dashboard.")
+    edit.set_tooltip_text("Enable the drag handle. A fullscreen game can cover this dashboard.")
+    reset = Gtk.Button(label="Reset radar position")
+
+    def update_input_shape():
+        region = cairo.Region()
+        if edit.get_active():
+            region.union(cairo.RectangleInt(0, 0, gdk_window.get_width(), gdk_window.get_height()))
+        gdk_window.input_shape_combine_region(region, 0, 0)
 
     def set_edit(button):
+        global drag_origin
+        drag_origin = None
         editing = button.get_active()
         grip.set_visible(editing)
-        gdk_window.input_shape_combine_region(None if editing else cairo.Region(), 0, 0)
-        if not editing and hud.is_active() and panel.get_visible():
-            panel.present()
+        update_input_shape()
+        if not editing and hud.get_mapped():
+            save_hud()
 
+    def reset_position(_button):
+        width, height = hud.get_size()
+        place_hud_at_default(hud, width, height, display.get_primary_monitor() or display.get_monitor(0))
+
+    hud.connect("size-allocate", lambda *_: update_input_shape())
     edit.connect("toggled", set_edit)
+    reset.connect("clicked", reset_position)
     header.pack_start(edit)
+    header.pack_start(reset)
     grip.set_no_show_all(True)
     content.show_all()
     set_edit(edit)
