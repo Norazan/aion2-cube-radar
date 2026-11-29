@@ -640,9 +640,9 @@ public sealed partial class RadarEngine
             var last = _lastKind.GetValueOrDefault(rule.Kind);
             var since = last == 0 ? now - _startMs : now - last;
             if (since > rule.WithinSeconds * 1000L)
-                warnings.Add($"{rule.Kind} ({OpcodeBook.Hex(_cfg.OpcodeOf(rule.Kind))}) seit {since / 1000} s nicht gesehen: {rule.Hint}");
+                warnings.Add($"{rule.Kind} ({OpcodeBook.Hex(_cfg.OpcodeOf(rule.Kind))}) not seen for {since / 1000} s: {rule.Hint}");
         }
-        if (SelfId is null && now - _startMs > 30_000) warnings.Add("eigene Entity-ID noch unbekannt (kein 33 36 / keine eigenen Buffs)");
+        if (SelfId is null && now - _startMs > 30_000) warnings.Add("Your entity ID is still unknown (no 33 36 packet or self-buffs)");
         return warnings;
     }
 

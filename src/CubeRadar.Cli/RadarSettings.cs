@@ -42,7 +42,7 @@ internal sealed class RadarSettings
     public int ArrowOpacityPct { get; set; } = 90;
     /// <summary>
     /// Minimap centre (distance from the right and top edge of the game window) and radius, as fractions of the game
-    /// window height; null = AION 2's default layout (see MinimapHeading). Set by "Minimap suchen".
+    /// window height; null = AION 2's default layout (see MinimapHeading). Set by "Find minimap".
     /// </summary>
     public double? MinimapRight { get; set; }
     public double? MinimapTop { get; set; }

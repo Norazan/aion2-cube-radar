@@ -41,7 +41,7 @@ function browser() {
 
 const contact = (extra = {}) => ({ entityId: 11930, name: 'EnemyB', faction: 'Asmodian', isEnemy: true,
   rankCode: 17, rankName: 'Eighth-Class Soldier', rankVerified: true,
-  x: 12000, y: 11000, z: 100, distanceM: 22, compass: 'SO', positionStale: false, positionAgeMs: 100, ...extra });
+  x: 12000, y: 11000, z: 100, distanceM: 22, compass: 'SE', positionStale: false, positionAgeMs: 100, ...extra });
 
 test('enemy list shows verified rank and excludes allies/unclassified players', () => {
   const b = browser();
@@ -66,13 +66,13 @@ test('unknown own faction requests selection instead of showing alleged enemies'
   const b = browser();
   b.update([contact({ isEnemy: null })], 'Unknown');
   assert.equal(b.document.getElementById('enemy-list').innerHTML, '');
-  assert.match(b.document.getElementById('enemy-empty').textContent, /Eigene Fraktion noch unbekannt/);
+  assert.match(b.document.getElementById('enemy-empty').textContent, /Your faction is unknown/);
 });
 
 test('stale contacts remain labelled in the list but get no live enemy map label', () => {
   const b = browser();
   b.update([contact({ positionStale: true, positionAgeMs: 12000 })]);
-  assert.match(b.document.getElementById('enemy-list').innerHTML, /nicht frisch/);
+  assert.match(b.document.getElementById('enemy-list').innerHTML, /stale/);
   assert.equal(b.calls.filter(c => c[0] === 'fillText' && String(c[1]).includes('EnemyB')).length, 0);
 });
 
@@ -94,7 +94,7 @@ test('enemy display can be disabled without disabling cubes', () => {
   b.update([contact()]);
   b.document.getElementById('enemies').listeners.click();
   assert.equal(b.document.getElementById('enemy-list').innerHTML, '');
-  assert.match(b.document.getElementById('enemy-empty').textContent, /ausgeschaltet/);
+  assert.match(b.document.getElementById('enemy-empty').textContent, /Enemy display is off/);
   assert.equal(b.document.getElementById('count').textContent, '');
 });
 

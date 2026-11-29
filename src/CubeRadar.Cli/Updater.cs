@@ -47,7 +47,7 @@ internal sealed class Updater : IDisposable
         var api = Environment.GetEnvironmentVariable("CUBERADAR_UPDATE_API") is { Length: > 0 } url ? new Uri(url) : UpdateClient.GitHubLatest;
         _client = new UpdateClient(_http, api);
         _autoInstall = Environment.GetEnvironmentVariable("CUBERADAR_UPDATE_AUTOINSTALL") == "1";
-        State = settings.UpdateCheckEnabled ? "Noch nicht geprüft." : "Automatische Suche ist aus.";
+        State = settings.UpdateCheckEnabled ? "Update check pending." : "Automatic update checks are off.";
     }
 
     public static Version Current { get; } = UpdateClient.Normalize(typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0));
@@ -97,7 +97,7 @@ internal sealed class Updater : IDisposable
         _settings.Save();
         Log($"update check {(on ? "on" : "off")}");
         if (on) _ = CheckAsync();
-        else if (Available is null) SetState("Automatische Suche ist aus.");
+        else if (Available is null) SetState("Automatic update checks are off.");
     }
 
     public async Task CheckAsync()
@@ -106,7 +106,7 @@ internal sealed class Updater : IDisposable
         ReleaseInfo? found = null;
         try
         {
-            SetState("Suche nach Updates …");
+            SetState("Checking for updates…");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
             timeout.CancelAfter(CheckTimeout);
             var latest = await _client.LatestAsync(timeout.Token);
@@ -114,20 +114,20 @@ internal sealed class Updater : IDisposable
             {
                 if (Available?.Version != latest.Version) found = latest;
                 Available = latest;
-                SetState($"Version {latest.Version.ToString(3)} ist verfügbar.");
+                SetState($"Version {latest.Version.ToString(3)} is available.");
                 Log($"update: {latest.Tag} available{(latest.Installable ? "" : " (no verifiable exe, only the release page)")}");
             }
             else
             {
                 Available = null;
-                SetState("Du hast die neueste Version.");
+                SetState("You have the latest version.");
                 Log("update: up to date");
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
             if (_cts.IsCancellationRequested) return;
-            SetState("Prüfung fehlgeschlagen (keine Verbindung zu GitHub?).");
+            SetState("Update check failed. Check your connection to GitHub.");
             Log($"update check failed: {ex.GetType().Name}: {ex.Message}");
         }
         finally
@@ -145,13 +145,13 @@ internal sealed class Updater : IDisposable
     /// <returns>Null when the installer was started; otherwise what went wrong, for the user.</returns>
     public async Task<string?> InstallAsync()
     {
-        if (Available is not { Installable: true } release) return "Es gibt kein installierbares Update.";
+        if (Available is not { Installable: true } release) return "No installable update is available.";
         await _busy.WaitAsync();
         var staged = SelfReplace.StagingPath(_exe);
         try
         {
             Installing = true;
-            SetState($"Lade Version {release.Version.ToString(3)} herunter …");
+            SetState($"Downloading version {release.Version.ToString(3)}…");
             Log($"update: downloading {release.AssetUrl}");
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token))
             {
@@ -173,13 +173,13 @@ internal sealed class Updater : IDisposable
             var reason = ex switch
             {
                 UpdateException => ex.Message,
-                UnauthorizedAccessException => "Im Ordner der exe darf Cube Radar nicht schreiben (z. B. unter „Programme“).",
-                OperationCanceledException => "Der Download hat zu lange gedauert.",
-                HttpRequestException => "Keine Verbindung zu GitHub.",
-                System.ComponentModel.Win32Exception => $"Die neue Version ließ sich nicht starten ({ex.Message}).",
+                UnauthorizedAccessException => "Cube Radar cannot write to the executable folder (for example, Program Files).",
+                OperationCanceledException => "The download timed out.",
+                HttpRequestException => "Could not connect to GitHub.",
+                System.ComponentModel.Win32Exception => $"Could not start the new version ({ex.Message}).",
                 _ => ex.Message,
             };
-            SetState($"Update fehlgeschlagen: {reason}");
+            SetState($"Update failed: {reason}");
             Log($"update failed: {ex.GetType().Name}: {ex.Message}");
             return reason;
         }
@@ -221,7 +221,7 @@ internal sealed class Updater : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            NativeConsole.Notify($"Das Update konnte nicht installiert werden:\n\n{ex.Message}\n\nCube Radar startet in der bisherigen Version.");
+            NativeConsole.Notify($"Could not install the update.\n\n{ex.Message}\n\nCube Radar will start the previous version.");
             return Launch(installed, args) ? 1 : 2;
         }
         return Launch(installed, [.. args, AfterUpdateFlag]) ? 0 : 2;
@@ -238,7 +238,7 @@ internal sealed class Updater : IDisposable
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            NativeConsole.Notify($"Cube Radar ließ sich nicht starten:\n\n{ex.Message}\n\nBitte „{Path.GetFileName(exe)}“ von Hand starten.");
+            NativeConsole.Notify($"Could not start Cube Radar.\n\n{ex.Message}\n\nStart {Path.GetFileName(exe)} manually.");
             return false;
         }
     }

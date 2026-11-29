@@ -53,7 +53,7 @@ internal sealed class OverlayWindow : Form
 
     /// <summary>Display modes as stored in <see cref="RadarSettings.OverlayMode"/>, with their German names.</summary>
     public static readonly (string Value, string Text)[] Modes =
-        [("radar", "Mini-Radar"), ("arrow", "Pfeil über dem Charakter"), ("both", "Radar und Pfeil")];
+        [("radar", "Mini radar"), ("arrow", "Arrow above your character"), ("both", "Radar and arrow")];
 
     public OverlayWindow(Func<RadarSnapshot> snapshot, RadarSettings settings, OverlayActions actions)
     {
@@ -158,7 +158,7 @@ internal sealed class OverlayWindow : Form
         return null;
     }
 
-    /// <summary>Strg+Umschalt+Entf (or the tray): hides the cube the arrow points to.</summary>
+    /// <summary>Ctrl+Shift+Delete (or the tray): hides the cube the arrow points to.</summary>
     public void HideTarget() => Ui(() =>
     {
         _actions.Cubes?.HideTarget();
@@ -306,9 +306,9 @@ internal sealed class OverlayWindow : Form
         _updateItem = new ToolStripMenuItem { Visible = false, Font = new Font(menu.Font, FontStyle.Bold) };
         _updateItem.Click += (_, _) => ConfirmUpdate();
         menu.Items.Add(_updateItem);
-        menu.Items.Add("Einstellungen … (Strg+Umschalt+F11)", null, (_, _) => OpenSettings());
-        menu.Items.Add("Overlay ein/aus (Strg+Umschalt+F10)", null, (_, _) => ToggleVisible());
-        var modeMenu = new ToolStripMenuItem("Anzeige");
+        menu.Items.Add("Settings (Ctrl+Shift+F11)", null, (_, _) => OpenSettings());
+        menu.Items.Add("Toggle overlay (Ctrl+Shift+F10)", null, (_, _) => ToggleVisible());
+        var modeMenu = new ToolStripMenuItem("Display");
         foreach (var (value, text) in Modes)
         {
             var item = new ToolStripMenuItem(text) { Checked = value == _settings.OverlayMode };
@@ -317,10 +317,10 @@ internal sealed class OverlayWindow : Form
             _modeItems.Add((item, value));
         }
         menu.Items.Add(modeMenu);
-        menu.Items.Add("Zoom wechseln (Strg+Umschalt+F12)", null, (_, _) => CycleRange());
+        menu.Items.Add("Change zoom (Ctrl+Shift+F12)", null, (_, _) => CycleRange());
         if (_actions.Cubes is { } cubes)
         {
-            menu.Items.Add("Nächsten Cube ausblenden (Strg+Umschalt+Entf)", null, (_, _) => HideTarget());
+            menu.Items.Add("Hide nearest cube (Ctrl+Shift+Delete)", null, (_, _) => HideTarget());
             var unhide = new ToolStripMenuItem();
             unhide.Click += (_, _) =>
             {
@@ -331,14 +331,14 @@ internal sealed class OverlayWindow : Form
             menu.Opening += (_, _) =>
             {
                 var n = cubes.HiddenCount();
-                unhide.Text = n > 0 ? $"Ausgeblendete Cubes wieder zeigen ({n})" : "Keine Cubes ausgeblendet";
+                unhide.Text = n > 0 ? $"Show hidden cubes ({n})" : "No hidden cubes";
                 unhide.Enabled = n > 0;
             };
         }
-        menu.Items.Add("Web-Ansicht öffnen", null, (_, _) => _actions.OpenWeb());
-        menu.Items.Add("Aufnahmen-Ordner öffnen", null, (_, _) => _actions.OpenCaptures());
+        menu.Items.Add("Open dashboard", null, (_, _) => _actions.OpenWeb());
+        menu.Items.Add("Open captures folder", null, (_, _) => _actions.OpenCaptures());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Beenden", null, (_, _) => _actions.Quit());
+        menu.Items.Add("Quit", null, (_, _) => _actions.Quit());
         _tray = new NotifyIcon
         {
             Icon = AppIcon(),
@@ -356,9 +356,9 @@ internal sealed class OverlayWindow : Form
     {
         if (_tray is null || _updateItem is null) return;
         var version = release.Version.ToString(3);
-        _updateItem.Text = release.Installable ? $"Update auf {version} installieren …" : $"Version {version} herunterladen …";
+        _updateItem.Text = release.Installable ? $"Install update {version}…" : $"Download version {version}…";
         _updateItem.Visible = true;
-        _tray.ShowBalloonTip(10_000, "Cube Radar", $"Version {version} ist verfügbar. Zum Aktualisieren hier klicken.", ToolTipIcon.Info);
+        _tray.ShowBalloonTip(10_000, "Cube Radar", $"Version {version} is available. Click to update.", ToolTipIcon.Info);
     });
 
     /// <summary>Asks before installing the available update; without a verifiable exe it offers the release page.</summary>
@@ -372,18 +372,18 @@ internal sealed class OverlayWindow : Form
 
         if (!release.Installable)
         {
-            if (Ask($"Cube Radar {version} ist verfügbar, kann sich aber nicht selbst installieren.\n\nRelease-Seite öffnen?",
+            if (Ask($"Cube Radar {version} is available for manual installation.\n\nOpen the release page?",
                     MessageBoxIcon.Information) == DialogResult.Yes)
                 updater.OpenPage();
             return;
         }
-        if (Ask($"Cube Radar {version} ist verfügbar (installiert: {Updater.Current.ToString(3)}).\n\n" +
-                "Jetzt herunterladen und installieren? Das Radar startet danach neu, Einstellungen und Daten bleiben erhalten.",
+        if (Ask($"Cube Radar {version} is available (installed: {Updater.Current.ToString(3)}).\n\n" +
+                "Download and install now? Cube Radar will restart and keep your settings and data.",
                 MessageBoxIcon.Question) != DialogResult.Yes)
             return;
-        _tray?.ShowBalloonTip(5_000, "Cube Radar", $"Version {version} wird heruntergeladen …", ToolTipIcon.Info);
+        _tray?.ShowBalloonTip(5_000, "Cube Radar", $"Downloading version {version}…", ToolTipIcon.Info);
         if (await updater.InstallAsync() is { } error
-            && Ask($"Das Update hat nicht geklappt:\n\n{error}\n\nRelease-Seite öffnen, um es von Hand herunterzuladen?",
+            && Ask($"The update failed.\n\n{error}\n\nOpen the release page to download it manually?",
                 MessageBoxIcon.Warning) == DialogResult.Yes)
             updater.OpenPage();
     });
@@ -649,8 +649,8 @@ internal static class OverlayRenderer
         if (s is null || me is null)
         {
             if (showEnemies) EnemyList(g, s, small, tiny);
-            Text(g, s is null ? "wartet auf Daten …" : "eigene Position unbekannt", label, Palette.Muted, cx, cy + r / 2, center: true);
-            if (s is not null) Text(g, "(Buff wirken hilft)", tiny, Palette.Muted, cx, cy + r / 2 + 16, center: true);
+            Text(g, s is null ? "Waiting for data…" : "Your position is unknown", label, Palette.Muted, cx, cy + r / 2, center: true);
+            if (s is not null) Text(g, "(Try casting a buff)", tiny, Palette.Muted, cx, cy + r / 2 + 16, center: true);
             return;
         }
 
@@ -785,15 +785,15 @@ internal static class OverlayRenderer
         using var line = new Pen(Palette.Line);
         g.DrawLine(line, 5, top, Side - 5, top);
         var enemies = s?.Players.Where(p => p.IsEnemy == true).ToList() ?? [];
-        Text(g, $"GEGNER ({enemies.Count})", title, Palette.Warn, 7, top + 3);
+        Text(g, $"ENEMIES ({enemies.Count})", title, Palette.Warn, 7, top + 3);
         if (s is null || s.OwnFaction == "Unknown")
         {
-            Text(g, "Eigene Fraktion unter ⚙ wählen", detail, Palette.OutOfView, 7, top + 26);
+            Text(g, "Choose your faction in Settings", detail, Palette.OutOfView, 7, top + 26);
             return;
         }
         if (enemies.Count == 0)
         {
-            Text(g, "Keine zugeordneten Gegner in Sicht", detail, Palette.Muted, 7, top + 26);
+            Text(g, "No confirmed enemies in sight", detail, Palette.Muted, 7, top + 26);
             return;
         }
         var state = g.Save();
@@ -801,12 +801,12 @@ internal static class OverlayRenderer
         var y = top + 24;
         foreach (var p in enemies.Take(3))
         {
-            var faction = p.Faction == "Asmodian" ? "Asmodier" : p.Faction;
+            var faction = p.Faction;
             var distance = p.DistanceM is { } d ? $"{(p.PositionStale || p.DistanceEstimated ? "~" : "")}{d:0} m" : "Pos. ?";
             Text(g, $"{p.Name} · {faction} · {distance}", detail, Palette.Warn, 7, y);
-            var rank = p.RankName ?? (p.RankCode is { } code ? $"Rang-Code {code}" : "Rang unbekannt");
+            var rank = p.RankName ?? (p.RankCode is { } code ? $"Rank code {code}" : "Unknown rank");
             if (p.RankCode is not null && !p.RankVerified) rank += " *";
-            if (p.PositionStale && p.PositionAgeMs is { } age) rank += $" · Pos. {age / 1000}s alt";
+            if (p.PositionStale && p.PositionAgeMs is { } age) rank += $" · Position {age / 1000}s old";
             Text(g, rank, detail, Palette.Muted, 7, y + 12);
             y += 26;
         }

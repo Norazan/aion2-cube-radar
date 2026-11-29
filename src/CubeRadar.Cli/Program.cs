@@ -50,7 +50,7 @@ try
 }
 catch (Exception ex) when (!NativeConsole.HasConsole && ex is not FormatException)
 {
-    NativeConsole.Notify($"Cube Radar wurde wegen eines Fehlers beendet:\n\n{ex.GetType().Name}: {ex.Message}\n\nDaten und Log: {AppPaths.DataRoot}");
+    NativeConsole.Notify($"Cube Radar closed because of an error:\n\n{ex.GetType().Name}: {ex.Message}\n\nData and logs: {AppPaths.DataRoot}");
     return 1;
 }
 catch (Exception ex) when (ex is FormatException or IOException or SharpPcap.PcapException or DllNotFoundException or TypeInitializationException)
@@ -105,7 +105,7 @@ int Usage()
             --no-hotkeys, --no-beep   as for 'dump live'
             --no-browser       do not open the browser
         {desktopOptions}
-        cuberadar --quit                           ask the running radar to close (like "Beenden" in the tray)
+        cuberadar --quit                           ask the running radar to close (like "Quit" in the tray)
         cuberadar --version                        print the version
 
         Console during 'dump live': Enter = marker (text optional), 1-5 = the hotkey markers, q = stop.

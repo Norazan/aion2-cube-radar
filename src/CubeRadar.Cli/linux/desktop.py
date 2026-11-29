@@ -41,9 +41,9 @@ views = WebKit2.WebContext.new_with_website_data_manager(manager)
 
 def download(_context, download):
     def choose_destination(item, suggested):
-        dialog = Gtk.FileChooserDialog(title="Export speichern", transient_for=panel,
+        dialog = Gtk.FileChooserDialog(title="Save export", transient_for=panel,
                                        action=Gtk.FileChooserAction.SAVE)
-        dialog.add_buttons("Abbrechen", Gtk.ResponseType.CANCEL, "Speichern", Gtk.ResponseType.ACCEPT)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.ACCEPT)
         dialog.set_current_name(suggested)
         dialog.set_do_overwrite_confirmation(True)
         if dialog.run() == Gtk.ResponseType.ACCEPT:
@@ -144,7 +144,7 @@ header = Gtk.HeaderBar(show_close_button=True, title="Cube Radar")
 panel.set_titlebar(header)
 panel.add(web_view())
 panel.connect("delete-event", lambda window, _: window.iconify() or True)
-quit_button = Gtk.Button(label="Beenden")
+quit_button = Gtk.Button(label="Quit")
 quit_button.connect("clicked", lambda *_: (print("quit", flush=True), Gtk.main_quit()))
 header.pack_end(quit_button)
 
@@ -164,7 +164,7 @@ if mode != "panel":
     save_hud = restore(hud, "hud", 310, 280)
     content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     grip = Gtk.EventBox()
-    grip.add(Gtk.Label(label="Radar verschieben"))
+    grip.add(Gtk.Label(label="Move radar"))
     grip.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
 
     def drag(_widget, event):
@@ -190,8 +190,8 @@ if mode != "panel":
         except (OSError, subprocess.SubprocessError) as error:
             print(f"KDE HUD stacking hint unavailable: {error}", file=sys.stderr, flush=True)
 
-    edit = Gtk.ToggleButton(label="Radar verschieben")
-    edit.set_tooltip_text("Normales Fenster: Ein fokussiertes Vollbildspiel kann es verdecken.")
+    edit = Gtk.ToggleButton(label="Move radar")
+    edit.set_tooltip_text("A fullscreen game can cover this dashboard.")
 
     def set_edit(button):
         editing = button.get_active()

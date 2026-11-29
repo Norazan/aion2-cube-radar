@@ -13,13 +13,13 @@ Cube Radar runs natively on Linux. Aion 2 can run separately under Wine or Proto
    getcap /opt/cuberadar-capture/cuberadar-capture
    ```
 
-4. As your normal desktop user, run `./desktop/cuberadar radar`. To inspect a recording, run `./desktop/cuberadar radar --replay path/to/raw.pcapng`. The panel can be minimized from its close button. Use **Beenden** to stop the radar, or use Ctrl+C or `./desktop/cuberadar --quit` for a live session.
+4. As your normal desktop user, run `./desktop/cuberadar radar`. To inspect a recording, run `./desktop/cuberadar radar --replay path/to/raw.pcapng`. The panel can be minimized from its close button. Use **Quit** to stop the radar, or use Ctrl+C or `./desktop/cuberadar --quit` for a live session.
 
 The helper links to system libpcap and drops its capabilities after opening the capture interface. Install it on a persistent filesystem that supports file capabilities, with administrator-owned directories and no group or other write permissions. Use a group that contains only users authorized to capture packets. Reapply its capability after every replacement. `CUBERADAR_CAPTURE_HELPER` can select a different absolute path. Keep its directory independent of the desktop package. Never grant capabilities to the desktop executable or Python. If a tunnel genuinely requires additional permission, verify that with its administrator before considering `cap_net_admin`.
 
 ## Desktop and capture
 
-- The GTK panel uses an ordinary title bar and can move independently of the floating radar. The X11 desktop saves both positions and recovers windows whose monitor was disconnected. Use **Radar verschieben** to enable HUD input and drag its header, then toggle the button off to restore click-through.
+- The GTK panel uses an ordinary title bar and can move independently of the floating radar. The X11 desktop saves both positions and recovers windows whose monitor was disconnected. Use **Move radar** to enable HUD input and drag its header, then toggle the button off to restore click-through.
 - The HUD requires X11 or XWayland. On KDE it requests the critical-notification window type before it maps, provided `xprop` is installed. The normal panel can be covered by an active fullscreen game. `--software-rendering` disables WebKit hardware acceleration. `--no-overlay` disables the HUD, and `--no-browser` suppresses the panel. Use both for headless operation.
 - `cuberadar devices` lists capture interfaces and `cuberadar conns` shows recognized game processes and connections. Use `--device INTERFACE` when discovery cannot choose an adapter. A sandboxed game may need access to the host network namespace. Replay uses system libpcap without capture privileges.
 - Linux keeps data in `${XDG_DATA_HOME:-$HOME/.local/share}/cuberadar`. The `config/` subdirectory accepts configuration overrides. Updates are manual.

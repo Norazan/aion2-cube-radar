@@ -39,7 +39,7 @@ where **Hidden Cubes** are, with distance, direction and height. It passively re
 Npcap, like Wireshark. No memory reading, no injection, nothing is sent to the game. An optional arrow mode puts a
 green arrow over your character that points to the nearest cube (camera direction read from the minimap's pixels).
 Windows 10/11, a single exe, no installation: download `Cube.Radar.exe` from [Releases](https://github.com/dr89mh/aion2-cube-radar/releases/latest)
-and install [Npcap](https://npcap.com) first. The user interface and the guide are in German for now.
+and install [Npcap](https://npcap.com) first. The app is in English. The main guide is in German.
 
 > **Warning:** According to another tool author, NCSOFT support considers software that reads game data a violation
 > of the terms of service. Use at your own risk.

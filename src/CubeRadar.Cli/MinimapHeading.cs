@@ -35,7 +35,7 @@ internal sealed class MinimapHeading : IDisposable
     private volatile bool _active;
     private volatile bool _calibrating;
     private volatile Reading? _latest;
-    private volatile string _status = "aus";
+    private volatile string _status = "Off";
     private Bitmap? _frame;
     private IntPtr _gameWindow;
     private long _gameWindowAt = -10_000;
@@ -55,7 +55,7 @@ internal sealed class MinimapHeading : IDisposable
         {
             if (_active == value) return;
             _active = value;
-            _status = value ? "Lese die Minimap …" : "aus";
+            _status = value ? "Reading the minimap…" : "Off";
             if (value) _wake.Set();
         }
     }
@@ -82,7 +82,7 @@ internal sealed class MinimapHeading : IDisposable
             }
             catch (Exception ex) when (ex is ExternalException or ArgumentException or InvalidOperationException)
             {
-                _status = $"Fehler beim Lesen der Minimap: {ex.Message}"; // e.g. the secure desktop (UAC prompt) is up
+                _status = $"Could not read the minimap: {ex.Message}"; // e.g. the secure desktop (UAC prompt) is up
             }
             var wait = IntervalMs - (int)(Environment.TickCount64 - started);
             if (wait > 0) _wake.WaitOne(wait);
@@ -93,7 +93,7 @@ internal sealed class MinimapHeading : IDisposable
     {
         if (GameClientRect() is not { } client)
         {
-            _status = "Aion 2 nicht gefunden";
+            _status = "Aion 2 was not found";
             return;
         }
         var c = CircleFor(client);
@@ -109,11 +109,11 @@ internal sealed class MinimapHeading : IDisposable
         if (_tracker.Update(cone, now) is { } r)
         {
             _latest = new Reading(r.YawDeg, now, r.Score);
-            _status = $"Blickrichtung {r.YawDeg:0}° ({CubeRadar.Core.Radar.Orientation.Compass(r.YawDeg)}), Sichtkegel erkannt (Stärke {r.Score:0}{(r.Weak ? ", schwach, nachgeführt" : "")})";
+            _status = $"Camera heading {r.YawDeg:0}° ({CubeRadar.Core.Radar.Orientation.Compass(r.YawDeg)}), View cone detected (score {r.Score:0}{(r.Weak ? ", weak, tracked" : "")})";
         }
         else if (Current is null)
         {
-            _status = "Sichtkegel nicht erkannt: Minimap verdeckt oder ausgeblendet? Sonst „Minimap suchen“.";
+            _status = "View cone not detected. Make sure the minimap is visible, then try Find minimap.";
         }
     }
 
@@ -132,13 +132,13 @@ internal sealed class MinimapHeading : IDisposable
     /// </summary>
     public async Task<string> CalibrateAsync()
     {
-        if (_calibrating) return "Suche läuft schon …";
+        if (_calibrating) return "Already looking for the minimap…";
         _calibrating = true;
         try
         {
             return await Task.Run(async () =>
             {
-                if (GameClientRect() is not { } client) return "Aion 2 nicht gefunden. Läuft das Spiel (randloses Fenster)?";
+                if (GameClientRect() is not { } client) return "Aion 2 was not found. Is the game running in borderless windowed mode?";
                 double h = client.Height;
                 var w = (int)(0.34 * h);
                 var area = new Rectangle(client.Right - w, client.Top, w, (int)(0.36 * h));
@@ -154,13 +154,13 @@ internal sealed class MinimapHeading : IDisposable
                 }
                 var found = ViewConeDetector.FindPlacement(frames, DefaultRadius * h);
                 if (found is null)
-                    return "Minimap nicht gefunden. Im Spiel sein (kein Menü, keine große Karte), Minimap oben rechts sichtbar, dann noch einmal.";
+                    return "Minimap not found. Return to the game, close any menus or the full map, and try again with the minimap visible in the top-right corner.";
                 _settings.MinimapRight = (client.Right - (area.Left + found.Cx)) / h;
                 _settings.MinimapTop = (area.Top + found.Cy - client.Top) / h;
                 _settings.MinimapRadius = found.Radius / h;
                 _settings.Save();
-                return $"Minimap gefunden: Mitte {area.Left + found.Cx:0}/{area.Top + found.Cy:0}, Radius {found.Radius:0} px " +
-                       $"(in {found.Frames} von {frames.Count} Bildern).";
+                return $"Minimap found at {area.Left + found.Cx:0}/{area.Top + found.Cy:0}, Radius {found.Radius:0} px " +
+                       $"(in {found.Frames} of {frames.Count} frames).";
             });
         }
         finally

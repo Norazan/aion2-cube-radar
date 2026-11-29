@@ -26,7 +26,7 @@ public sealed partial class RadarEngine
             "auto" => PlayerFaction.Unknown,
             "elyos" => PlayerFaction.Elyos,
             "asmodian" => PlayerFaction.Asmodian,
-            _ => throw new FormatException("Eigene Fraktion: Auto, Elyos oder Asmodian wählen."),
+            _ => throw new FormatException("Choose Auto, Elyos, or Asmodian for your faction."),
         };
         lock (_gate) _configuredFaction = parsed;
     }

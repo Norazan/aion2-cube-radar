@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,11 +16,11 @@
   <main>
     <section class="view">
       <div class="toolbar">
-        <div class="seg" role="group" aria-label="Ansicht">
+        <div class="seg" role="group" aria-label="View">
           <button data-mode="radar" class="on">Radar</button>
-          <button data-mode="map">Karte</button>
+          <button data-mode="map">Map</button>
         </div>
-        <label>Reichweite
+        <label>Range
           <select id="range">
             <option value="50">50 m</option>
             <option value="100">100 m</option>
@@ -29,7 +29,7 @@
             <option value="1000">1 km</option>
           </select>
         </label>
-        <label title="Welche Weltachse zeigt nach Norden? Laut Cube Watch −Y; gilt auch für das Overlay.">Norden
+        <label title="Which world axis points north? Cube Watch uses −Y. This setting also applies to the overlay.">North
           <select id="north">
             <option value="-y">−Y</option>
             <option value="+y">+Y</option>
@@ -38,44 +38,44 @@
           </select>
         </label>
         <span class="spacer"></span>
-        <label>Ich spiele
+        <label>My faction
           <select id="faction">
-            <option value="Auto">Automatisch</option>
+            <option value="Auto">Automatic</option>
             <option value="Elyos">Elyos</option>
-            <option value="Asmodian">Asmodier</option>
+            <option value="Asmodian">Asmodian</option>
           </select>
         </label>
-        <button id="enemies" class="toggle on">Gegner an</button>
-        <button id="sound" class="toggle">Ton aus</button>
-        <button id="notify" class="toggle">Hinweise aus</button>
+        <button id="enemies" class="toggle on">Enemies on</button>
+        <button id="sound" class="toggle">Sound off</button>
+        <button id="notify" class="toggle">Notifications off</button>
       </div>
       <canvas id="canvas" aria-label="Radar"></canvas>
       <div class="legend">
-        <span><i class="tri">▲</i>über dir · <i class="tri">■</i>gleiche Höhe · <i class="tri">▼</i>unter dir</span>
-        <span><i class="sw visible"></i>sichtbar</span>
-        <span><i class="sw out"></i>außer Sicht</span>
-        <span><i class="sw opening"></i>wird geöffnet</span>
-        <span><i class="sw gone"></i>geöffnet / weg</span>
-        <span><i class="sw me"></i>du</span>
-        <span><i class="sw enemy"></i>Gegner: 1–9 = Klasse · T = Trainee · ? = unbekannt</span>
-        <span><i class="sw spot"></i>mögliche Spots</span>
-        <span><i class="sw hist"></i>früher gesehen</span>
+        <span><i class="tri">▲</i>above you · <i class="tri">■</i>same elevation · <i class="tri">▼</i>below you</span>
+        <span><i class="sw visible"></i>visible</span>
+        <span><i class="sw out"></i>out of sight</span>
+        <span><i class="sw opening"></i>opening</span>
+        <span><i class="sw gone"></i>opened / gone</span>
+        <span><i class="sw me"></i>you</span>
+        <span><i class="sw enemy"></i>Enemies: 1–9 = class · T = Trainee · ? = unknown</span>
+        <span><i class="sw spot"></i>possible spawn points</span>
+        <span><i class="sw hist"></i>previous sightings</span>
       </div>
     </section>
     <aside>
       <section class="enemy-section">
-        <div class="listhead"><h2>Gegner <span id="enemy-count"></span></h2></div>
+        <div class="listhead"><h2>Enemies <span id="enemy-count"></span></h2></div>
         <ol id="enemy-list" class="list"></ol>
-        <p id="enemy-empty" class="empty">Wartet auf Spielerpakete.</p>
-        <p class="rank-note">* Angenommene Rangfolge: kleinere Codes = höherer Rang. 19/17/16/15/14 per Screenshot beobachtet.</p>
+        <p id="enemy-empty" class="empty">Waiting for player data.</p>
+        <p class="rank-note">* Assumed rank order: lower codes indicate higher ranks. Codes 19, 17, 16, 15, and 14 were verified from screenshots.</p>
       </section>
       <div class="listhead">
         <h2>Cubes <span id="count"></span></h2>
         <span class="exports">Export: <a href="/api/export/sightings.csv" download="sightings.csv">CSV</a> · <a href="/api/export/sightings.json" download="sightings.json">JSON</a></span>
       </div>
-      <p id="hidden-note" class="hidden-note" hidden><span id="hidden-count"></span> <button id="unhide">wieder zeigen</button></p>
+      <p id="hidden-note" class="hidden-note" hidden><span id="hidden-count"></span> <button id="unhide">Show hidden cubes</button></p>
       <ol id="list" class="list"></ol>
-      <p id="empty" class="empty">Noch kein Cube in Sichtweite. Cubes werden ab etwa 100 m gemeldet.</p>
+      <p id="empty" class="empty">No cubes in sight. Cubes are reported within about 100 m.</p>
     </aside>
   </main>
   <script src="app.js"></script>

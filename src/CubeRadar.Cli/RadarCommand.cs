@@ -69,8 +69,8 @@ internal static class RadarCommand
 #if WINDOWS
         if (replay is null && !LiveSniffer.IsNpcapInstalled())
         {
-            Tell("Npcap ist nicht installiert.\n\nBitte von https://npcap.com herunterladen, mit den Standardoptionen installieren " +
-                 "und Cube Radar danach neu starten.");
+            Tell("Npcap is not installed.\n\nDownload it from https://npcap.com, install it with the default options, " +
+                 "then restart Cube Radar.");
             return 2;
         }
 
@@ -81,8 +81,8 @@ internal static class RadarCommand
         if (replay is null && !firstInstance) firstInstance = WaitFor(instance, TimeSpan.FromSeconds(afterUpdate ? 60 : 3));
         int AlreadyRunning()
         {
-            Tell("Cube Radar läuft bereits.\n\nBeenden: Rechtsklick auf das Radar-Symbol unten rechts in der Taskleiste → „Beenden“ " +
-                 "(oder ⚙ im Overlay → „Radar beenden“).");
+            Tell("Cube Radar is already running.\n\nTo close it, right-click the Cube Radar tray icon and select Quit, " +
+                 "or open overlay settings and select Quit Cube Radar.");
             return 3;
         }
         if (replay is null && !firstInstance) return AlreadyRunning();
@@ -149,7 +149,7 @@ internal static class RadarCommand
         session.FlowLocked += f => Log($"game stream {f.Id}: {f.Key}");
 
 #if WINDOWS
-        // "cuberadar --quit" asks the live radar to close, like "Beenden" in the tray.
+        // "cuberadar --quit" asks the live radar to close, like "Quit" in the tray.
         using var quitSignal = replay is null ? Elevation.SharedEvent(QuitSignalName) : null;
         if (quitSignal is not null)
             ThreadPool.RegisterWaitForSingleObject(quitSignal, (_, _) => stop.Set(), null, Timeout.Infinite, executeOnlyOnce: true);

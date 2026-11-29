@@ -79,7 +79,7 @@ public sealed class UpdateClient(HttpClient http, Uri latestRelease, string asse
     /// <summary>Downloads the release's exe to <paramref name="target"/>; deletes it again unless size and SHA-256 match.</summary>
     public async Task DownloadAsync(ReleaseInfo release, string target, CancellationToken ct)
     {
-        if (!release.Installable) throw new UpdateException("Das Release enthält keine prüfbare exe.");
+        if (!release.Installable) throw new UpdateException("The release has no executable with a verifiable checksum.");
         try
         {
             using var response = await http.GetAsync(release.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -99,9 +99,9 @@ public sealed class UpdateClient(HttpClient http, Uri latestRelease, string asse
                 }
             }
             if (release.AssetSize > 0 && total != release.AssetSize)
-                throw new UpdateException($"Der Download ist unvollständig ({total:N0} von {release.AssetSize:N0} Bytes).");
+                throw new UpdateException($"The download is incomplete ({total:N0} of {release.AssetSize:N0} bytes).");
             if (Convert.ToHexStringLower(hash.GetHashAndReset()) != release.Sha256)
-                throw new UpdateException("Die Prüfsumme des Downloads stimmt nicht mit der von GitHub überein.");
+                throw new UpdateException("The download checksum does not match the checksum from GitHub.");
         }
         catch
         {

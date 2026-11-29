@@ -39,7 +39,7 @@ internal sealed class ArrowWindow : Form
         ShowInTaskbar = false;
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        Text = "Cube Radar Pfeil";
+        Text = "Cube Radar Arrow";
         Size = ArrowRenderer.Measure(RenderScale);
         _timer.Tick += (_, _) => Redraw();
     }
@@ -221,9 +221,9 @@ internal sealed record ArrowFrame(double? AngleDeg, double? DistanceM, double? H
     {
         if (s is null) return null;
         var me = OverlayRenderer.Me(s);
-        // The same cube that Strg+Umschalt+Entf hides (the snapshot's distances use the same own position as Me).
+        // The same cube that Ctrl+Shift+Delete hides (the snapshot's distances use the same own position as Me).
         if (s.Target() is not { } cube) return null;
-        if (me is null) return new ArrowFrame(null, null, null, cube.Status, "eigene Position unbekannt (Buff wirken hilft)", true);
+        if (me is null) return new ArrowFrame(null, null, null, cube.Status, "Your position is unknown (try casting a buff)", true);
 
         var o = s.Orientation;
         double dx = cube.X - me.X, dy = cube.Y - me.Y;
@@ -234,17 +234,17 @@ internal sealed record ArrowFrame(double? AngleDeg, double? DistanceM, double? H
         var unsure = false;
         if (me.Ring > 0)
         {
-            note = $"Position geschätzt (± {me.Ring / Units.PerMetre:0} m)";
+            note = $"Estimated position (± {me.Ring / Units.PerMetre:0} m)";
             unsure = true;
         }
         else if (me.AgeMs > s.FixFreshSeconds * 1000)
         {
-            note = $"Position {me.AgeMs / 1000} s alt";
+            note = $"Position {me.AgeMs / 1000} s old";
             unsure = true;
         }
-        if (cameraYaw is null) note = "Minimap nicht erkannt";
-        else if (note is null && cube.Status == nameof(CubeStatus.OutOfView)) note = "außer Sicht (letzte Position)";
-        else if (note is null && cube.Status == nameof(CubeStatus.Opening)) note = "wird geöffnet";
+        if (cameraYaw is null) note = "Minimap not detected";
+        else if (note is null && cube.Status == nameof(CubeStatus.OutOfView)) note = "Out of sight (last position)";
+        else if (note is null && cube.Status == nameof(CubeStatus.Opening)) note = "Opening";
 
         return new ArrowFrame(cameraYaw is { } yaw ? ViewConeDetector.Normalize(bearing - yaw) : null, distance,
             cube.DzUnits is { } dz ? dz / Units.PerMetre : null, cube.Status, note, unsure);
@@ -274,7 +274,7 @@ internal static class ArrowRenderer
         {
             using var frame = new Pen(Color.FromArgb(200, Palette.Me), 1.5f) { DashStyle = DashStyle.Dash };
             g.DrawRectangle(frame, 1, 1, Width - 2, Height - 2);
-            f ??= new ArrowFrame(35, 87, 12, nameof(CubeStatus.Visible), "Beispiel · zum Verschieben ziehen", false);
+            f ??= new ArrowFrame(35, 87, 12, nameof(CubeStatus.Visible), "Preview · drag to move", false);
         }
         if (f is null) return;
 

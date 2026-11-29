@@ -35,7 +35,7 @@ internal sealed class SettingsForm : Form
         Muted = Color.FromArgb(139, 150, 163), Accent = Color.FromArgb(77, 163, 255), Danger = Color.FromArgb(255, 107, 91);
 
     private static readonly (string Value, string Text)[] Norths =
-        [("-y", "−Y (Standard)"), ("+y", "+Y"), ("+x", "+X"), ("-x", "−X")];
+        [("-y", "−Y (default)"), ("+y", "+Y"), ("+x", "+X"), ("-x", "−X")];
 
     private bool _preview;
 
@@ -55,7 +55,7 @@ internal sealed class SettingsForm : Form
     public SettingsForm(RadarSettings settings, OverlayActions actions, Action applied, Action resetPosition, Action confirmUpdate,
         MinimapHeading? heading = null, Action? resetArrowPosition = null)
     {
-        Text = "Cube Radar – Einstellungen";
+        Text = "Cube Radar Settings";
         Icon = OverlayWindow.AppIcon();
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
@@ -101,10 +101,10 @@ internal sealed class SettingsForm : Form
         }
 
         // ---- sound
-        Section("Ton bei neuem Cube");
-        var sound = Check("Ton abspielen", settings.SoundEnabled);
+        Section("New cube sound");
+        var sound = Check("Play sound", settings.SoundEnabled);
         sound.CheckedChanged += (_, _) => { settings.SoundEnabled = sound.Checked; Save(); };
-        var test = Btn("Testen");
+        var test = Btn("Test");
         test.Click += (_, _) => actions.TestSound();
         Full(Flow(sound, test));
 
@@ -123,43 +123,43 @@ internal sealed class SettingsForm : Form
             preview.Stop();
             preview.Start();
         };
-        Row("Lautstärke", Flow(volume, volumeText));
+        Row("Volume", Flow(volume, volumeText));
 
         var file = new TextBox { Width = 230, ReadOnly = true, BackColor = Field, ForeColor = Fg, BorderStyle = BorderStyle.FixedSingle, Text = settings.SoundFile ?? "" };
-        var browse = Btn("Durchsuchen …");
+        var browse = Btn("Browse…");
         browse.Click += (_, _) =>
         {
-            using var dlg = new OpenFileDialog { Filter = "WAV-Dateien (*.wav)|*.wav", Title = "Sound für neue Cubes" };
+            using var dlg = new OpenFileDialog { Filter = "WAV files (*.wav)|*.wav", Title = "Sound for new cubes" };
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             settings.SoundFile = file.Text = dlg.FileName;
             Save();
         };
-        var clear = Btn("Standard-Piepton");
+        var clear = Btn("Default beep");
         clear.Click += (_, _) => { settings.SoundFile = null; file.Text = ""; Save(); };
-        Row("Eigene .wav (optional)", Flow(file, browse, clear));
+        Row("Custom WAV (optional)", Flow(file, browse, clear));
 
         // ---- cubes nobody collects
         if (actions.Cubes is { } cubes)
         {
-            Section("Cubes ausblenden");
+            Section("Hide cubes");
             var minutes = new List<int> { 0, 5, 10, 20, 30 };
             if (!minutes.Contains(settings.CubeExpireMinutes)) minutes.Add(settings.CubeExpireMinutes); // set by hand in settings.json
             minutes.Sort();
-            var expire = Combo(minutes.Select(m => m switch { 0 => "nie", 10 => "nach 10 min (Standard)", _ => $"nach {m} min" }),
+            var expire = Combo(minutes.Select(m => m switch { 0 => "Never", 10 => "After 10 min (default)", _ => $"After {m} min" }),
                 minutes.IndexOf(settings.CubeExpireMinutes));
             expire.Width = 200;
             expire.SelectedIndexChanged += (_, _) => cubes.SetExpireMinutes(minutes[expire.SelectedIndex]);
-            Row("Automatisch ausblenden", expire);
-            Full(new Label { Text = "Ein Cube verschwindet, wenn er so lange weder geöffnet noch neu gemeldet wurde. Kommt er wieder in " +
-                                    "Sicht, erscheint er neu.",
+            Row("Hide automatically", expire);
+            Full(new Label { Text = "A cube expires after this long without an opening or a new sighting. If it comes back into " +
+                                    "view, it appears again.",
                 AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
 
-            var unhide = Btn("Ausgeblendete wieder zeigen");
+            var unhide = Btn("Show hidden cubes");
             unhide.Click += (_, _) => cubes.UnhideAll();
             void RefreshHidden()
             {
                 var n = cubes.HiddenCount();
-                unhide.Text = n > 0 ? $"Ausgeblendete wieder zeigen ({n})" : "Keine Cubes ausgeblendet";
+                unhide.Text = n > 0 ? $"Show hidden cubes ({n})" : "No hidden cubes";
                 unhide.Enabled = n > 0;
             }
             RefreshHidden();
@@ -168,26 +168,26 @@ internal sealed class SettingsForm : Form
             hiddenPoll.Start();
             Disposed += (_, _) => hiddenPoll.Dispose();
             Full(unhide);
-            Full(new Label { Text = "Von Hand: Strg+Umschalt+Entf blendet den Cube aus, auf den der Pfeil zeigt (den nächsten). Oder im " +
-                                    "Mini-Radar auf den Cube klicken (im Spiel dazu Alt halten), oder „ausblenden“ in der Web-Ansicht. " +
-                                    "Er bleibt weg, solange es ihn gibt.",
+            Full(new Label { Text = "Press Ctrl+Shift+Delete to hide the nearest cube. You can also " +
+                                    "click a cube on the mini radar (hold Alt in game) or select Hide in the dashboard. " +
+                                    "It stays hidden until it despawns or you show it again.",
                 AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
         }
 
-        Section("Gegner");
-        var enemies = Check("Gegner mit Fraktion und PvP-Rang anzeigen", settings.ShowEnemies);
+        Section("Enemies");
+        var enemies = Check("Show enemy factions and PvP ranks", settings.ShowEnemies);
         enemies.CheckedChanged += (_, _) => { settings.ShowEnemies = enemies.Checked; Save(); };
         Full(enemies);
         if (actions.SetFaction is { } setFaction)
         {
             string[] values = ["Auto", "Elyos", "Asmodian"];
-            var faction = Combo(["Automatisch (eigener Charakter)", "Elyos", "Asmodier"],
+            var faction = Combo(["Automatic (your character)", "Elyos", "Asmodian"],
                 Math.Max(0, Array.IndexOf(values, actions.GetFaction?.Invoke() ?? settings.OwnFaction)));
             faction.SelectedIndexChanged += (_, _) => setFaction(values[faction.SelectedIndex]);
-            Row("Eigene Fraktion", faction);
+            Row("My faction", faction);
         }
-        Full(new Label { Text = "Nur sicher zugeordnete Gegner. Rang 19/17/16/15/14 per Screenshot beobachtet; * = angenommene Rangfolge. " +
-                                "Bei Start mitten in der Sitzung ggf. eigene Fraktion wählen.",
+        Full(new Label { Text = "Shows confirmed enemies only. Rank codes 19, 17, 16, 15, and 14 were verified from screenshots. Asterisks mark assumed ranks. " +
+                                "If you start mid-session, you may need to select your faction.",
             AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
 
         // ---- overlay look
@@ -195,15 +195,15 @@ internal sealed class SettingsForm : Form
         var mode = Combo(OverlayWindow.Modes.Select(m => m.Text), Array.FindIndex(OverlayWindow.Modes, m => m.Value == settings.OverlayMode));
         mode.Width = 200;
         mode.SelectedIndexChanged += (_, _) => { settings.OverlayMode = OverlayWindow.Modes[mode.SelectedIndex].Value; Save(); };
-        Row("Anzeige", mode);
+        Row("Display", mode);
         var range = Combo(OverlayWindow.Ranges.Select(r => $"{r} m"), Array.IndexOf(OverlayWindow.Ranges, settings.OverlayRangeM));
         range.SelectedIndexChanged += (_, _) => { settings.OverlayRangeM = OverlayWindow.Ranges[range.SelectedIndex]; Save(); };
-        Row("Zoom (auch Mausrad)", range);
+        Row("Zoom (mouse wheel)", range);
 
         int[] scales = [75, 100, 125, 150];
         var scale = Combo(scales.Select(s => $"{s} %"), Array.IndexOf(scales, settings.OverlayScalePct));
         scale.SelectedIndexChanged += (_, _) => { settings.OverlayScalePct = scales[scale.SelectedIndex]; Save(); };
-        Row("Größe", scale);
+        Row("Size", scale);
 
         TrackBar Opacity(string label, int value, Action<int> set)
         {
@@ -214,25 +214,25 @@ internal sealed class SettingsForm : Form
             Row(label, Flow(bar, text));
             return bar;
         }
-        Opacity("Deckkraft Radar", settings.OverlayOpacityPct, v => settings.OverlayOpacityPct = v);
-        var listOpacity = Opacity("Deckkraft Namensliste", settings.OverlayListOpacityPct ?? settings.OverlayOpacityPct,
+        Opacity("Radar opacity", settings.OverlayOpacityPct, v => settings.OverlayOpacityPct = v);
+        var listOpacity = Opacity("Enemy list opacity", settings.OverlayListOpacityPct ?? settings.OverlayOpacityPct,
             v => settings.OverlayListOpacityPct = v);
         listOpacity.Enabled = enemies.Checked; // without enemies there is no list below the radar
         enemies.CheckedChanged += (_, _) => listOpacity.Enabled = enemies.Checked;
 
         var north = Combo(Norths.Select(n => n.Text), Math.Max(0, Array.FindIndex(Norths, n => n.Value == actions.GetNorth())));
         north.SelectedIndexChanged += (_, _) => actions.SetNorth(Norths[north.SelectedIndex].Value);
-        Row("Norden", north);
-        Full(new Label { Text = "Passt die Richtung nicht zur Minimap, hier umstellen (gilt auch für die Web-Ansicht und den Pfeil).",
+        Row("North", north);
+        Full(new Label { Text = "If north differs from the minimap, adjust it here. This setting also applies to the dashboard and arrow.",
             AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
 
         // ---- arrow over the character
-        Section("Pfeil über dem Charakter");
+        Section("Arrow above your character");
         int[] arrowScales = [75, 100, 125, 150, 200];
         var arrowScale = Combo(arrowScales.Select(s => $"{s} %"), Array.IndexOf(arrowScales, settings.ArrowScalePct));
         arrowScale.SelectedIndexChanged += (_, _) => { settings.ArrowScalePct = arrowScales[arrowScale.SelectedIndex]; Save(); };
-        Row("Größe", arrowScale);
-        Opacity("Deckkraft Pfeil", settings.ArrowOpacityPct, v => settings.ArrowOpacityPct = v);
+        Row("Size", arrowScale);
+        Opacity("Arrow opacity", settings.ArrowOpacityPct, v => settings.ArrowOpacityPct = v);
         if (heading is not null)
         {
             var status = new Label { AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 4, 0, 2),
@@ -242,12 +242,12 @@ internal sealed class SettingsForm : Form
             poll.Tick += (_, _) => { if (!calibrating) status.Text = heading.Status; };
             poll.Start();
             Disposed += (_, _) => poll.Dispose();
-            var find = Btn("Minimap suchen");
+            var find = Btn("Find minimap");
             find.Click += async (_, _) =>
             {
                 calibrating = true;
                 find.Enabled = false;
-                status.Text = "Suche die Minimap oben rechts …";
+                status.Text = "Looking for the minimap in the top-right corner…";
                 try
                 {
                     status.Text = await heading.CalibrateAsync();
@@ -259,55 +259,55 @@ internal sealed class SettingsForm : Form
                     calibrating = false;
                 }
             };
-            var standard = Btn("Standard-Lage");
-            standard.Click += (_, _) => { heading.ResetCalibration(); status.Text = "Minimap: Standard-Lage von Aion 2"; };
-            var resetArrow = Btn("Pfeil-Position zurücksetzen");
+            var standard = Btn("Default position");
+            standard.Click += (_, _) => { heading.ResetCalibration(); status.Text = "Minimap reset to the default Aion 2 position"; };
+            var resetArrow = Btn("Reset arrow position");
             resetArrow.Click += (_, _) => resetArrowPosition?.Invoke();
             Full(status);
             Full(Flow(find, standard, resetArrow));
         }
-        Full(new Label { Text = "Der Pfeil zeigt zum nächsten Cube. Wohin die Kamera schaut, liest Cube Radar am Sichtkegel der Minimap " +
-                                "oben rechts ab (nur Bildpunkte, wie bei einem Screenshot). Solange dieses Fenster offen ist, lässt sich " +
-                                "der Pfeil mit der Maus an die richtige Stelle ziehen; sonst gehen Klicks durch ihn hindurch.",
+        Full(new Label { Text = "The arrow points to the nearest cube. Cube Radar reads the camera direction from the minimap's view cone " +
+                                "in the top-right corner using screenshot pixels. While these settings are open, " +
+                                "you can drag the arrow. When you close settings, clicks pass through it.",
             AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 4, 0, 4) });
 
         // ---- visibility
-        Section("Wann ist das Overlay sichtbar?");
-        var focus = Check("Nur wenn Aion 2 im Vordergrund ist", settings.OverlayOnlyWhenGameFocused);
+        Section("Overlay visibility");
+        var focus = Check("Show only when Aion 2 is in focus", settings.OverlayOnlyWhenGameFocused);
         focus.CheckedChanged += (_, _) => { settings.OverlayOnlyWhenGameFocused = focus.Checked; Save(); };
         Full(focus);
-        var menus = Check("In Menüs ausblenden (solange der Mauszeiger sichtbar ist)", settings.OverlayHideInMenus);
+        var menus = Check("Hide in menus (while the mouse pointer is visible)", settings.OverlayHideInMenus);
         menus.CheckedChanged += (_, _) => { settings.OverlayHideInMenus = menus.Checked; Save(); };
         Full(menus);
-        var admin = Check("Mit Admin-Rechten starten, damit Alt erkannt wird", settings.OverlayAdminRights);
+        var admin = Check("Run as administrator to detect Alt", settings.OverlayAdminRights);
         admin.CheckedChanged += (_, _) => { settings.OverlayAdminRights = admin.Checked; Save(); };
         admin.Enabled = menus.Checked;
         menus.CheckedChanged += (_, _) => admin.Enabled = menus.Checked;
         admin.Margin = new Padding(20, 3, 0, 0);
         Full(admin);
-        Full(new Label { Text = "Hältst du in Aion 2 Alt, erscheint der Mauszeiger. Ob dabei Alt gedrückt ist, sieht Cube Radar nur mit " +
-                                "Admin-Rechten (Aion 2 läuft selbst mit ihnen); sonst blendet Alt das Overlay wie ein Menü aus. " +
-                                "Wirkt ab dem nächsten Start, Windows fragt dann nach." +
-                                (Elevation.IsElevated ? "" : "\nGerade läuft Cube Radar ohne Admin-Rechte."),
+        Full(new Label { Text = "Holding Alt in Aion 2 shows the mouse pointer. Cube Radar needs administrator privileges to detect Alt " +
+                                "because the game runs elevated. With standard privileges, showing the pointer with Alt hides the overlay. " +
+                                "Windows will ask for permission the next time Cube Radar starts." +
+                                (Elevation.IsElevated ? "" : "\nCube Radar is currently running with standard privileges."),
             AutoSize = true, ForeColor = Muted, MaximumSize = new Size(400, 0), Margin = new Padding(20, 0, 0, 4) });
 
         // ---- updates (single exe only)
         if (actions.Updater is { } updater)
         {
             Section("Updates");
-            var auto = Check("Automatisch nach Updates suchen (beim Start und alle 6 Stunden, bei GitHub)", settings.UpdateCheckEnabled);
+            var auto = Check("Check GitHub for updates at startup and every 6 hours", settings.UpdateCheckEnabled);
             auto.CheckedChanged += (_, _) => updater.SetEnabled(auto.Checked);
             Full(auto);
             var state = new Label { AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 2, 0, 2) };
-            var check = Btn("Jetzt prüfen");
+            var check = Btn("Check now");
             check.Click += (_, _) => _ = updater.CheckAsync();
-            var install = Btn("Jetzt aktualisieren");
+            var install = Btn("Update now");
             install.Click += (_, _) => confirmUpdate();
-            var page = Btn("Versionen auf GitHub");
+            var page = Btn("GitHub releases");
             page.Click += (_, _) => updater.OpenPage();
             void Refresh()
             {
-                state.Text = $"Installiert: {Updater.Current.ToString(3)} · {updater.State}";
+                state.Text = $"Installed: {Updater.Current.ToString(3)} · {updater.State}";
                 check.Enabled = !updater.Installing;
                 install.Enabled = updater.Available is not null && !updater.Installing;
             }
@@ -330,38 +330,38 @@ internal sealed class SettingsForm : Form
         }
 
         // ---- actions
-        Section("Sonstiges");
-        var reset = Btn("Position zurücksetzen");
+        Section("Other settings");
+        var reset = Btn("Reset position");
         reset.Click += (_, _) => resetPosition();
-        var web = Btn("Web-Ansicht öffnen");
+        var web = Btn("Open dashboard");
         web.Click += (_, _) => actions.OpenWeb();
-        var captures = Btn("Aufnahmen-Ordner öffnen");
+        var captures = Btn("Open captures folder");
         captures.Click += (_, _) => actions.OpenCaptures();
         Full(Flow(reset, web, captures));
         if (actions.SetCaptureKeepDays is { } setKeepDays)
         {
             var days = new List<int> { 0, 3, 7, 14, 30 };
             if (!days.Contains(settings.CaptureKeepDays)) days.Add(settings.CaptureKeepDays); // set by hand in settings.json
-            days.Sort((a, b) => (a == 0 ? int.MaxValue : a).CompareTo(b == 0 ? int.MaxValue : b)); // "nie" last
-            var keep = Combo(days.Select(d => d switch { 0 => "nie", 7 => "nach 7 Tagen (Standard)", _ => $"nach {d} Tagen" }),
+            days.Sort((a, b) => (a == 0 ? int.MaxValue : a).CompareTo(b == 0 ? int.MaxValue : b)); // "Never" last
+            var keep = Combo(days.Select(d => d switch { 0 => "Never", 7 => "After 7 days (default)", _ => $"After {d} days" }),
                 days.IndexOf(settings.CaptureKeepDays));
             keep.Width = 200;
             keep.SelectedIndexChanged += (_, _) => setKeepDays(days[keep.SelectedIndex]);
-            Row("Aufnahmen löschen", keep);
-            Full(new Label { Text = "Ältere Sitzungen im Aufnahmen-Ordner (Mitschnitt und Log, 100–700 MB pro Abend) löscht das Radar beim " +
-                                    "Start und alle 6 Stunden. Die Cube-Datenbank bleibt.",
+            Row("Delete captures", keep);
+            Full(new Label { Text = "Cube Radar deletes older capture sessions (recording and log, typically 100–700 MB per evening) at " +
+                                    "startup and every 6 hours. The cube database is kept.",
                 AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
         }
-        Full(new Label { Text = "Solange dieses Fenster offen ist, bleibt das Overlay sichtbar: zum Verschieben mit der Maus ziehen, " +
-                                "Mausrad darüber = Zoom.\nHotkeys (Strg+Umschalt): F10 = Overlay an/aus · F11 = Einstellungen auf/zu · " +
-                                "F12 = Zoom · Entf = Cube ausblenden",
+        Full(new Label { Text = "The overlay stays visible while settings are open. Drag to move it and scroll over it to zoom." +
+                                "\nShortcuts (Ctrl+Shift): F10 = Toggle overlay · F11 = Toggle settings · " +
+                                "F12 = Zoom · Delete = Hide cube",
             AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 8, 0, 0) });
 
-        var quit = Btn("Radar beenden");
+        var quit = Btn("Quit Cube Radar");
         quit.ForeColor = Danger;
         quit.FlatAppearance.BorderColor = Danger;
         quit.Click += (_, _) => { Close(); actions.Quit(); };
-        var close = Btn("Schließen");
+        var close = Btn("Close");
         close.Click += (_, _) => Close();
         var bottom = Flow(quit, close);
         bottom.Margin = new Padding(0, 14, 0, 0);

@@ -28,7 +28,7 @@ public readonly record struct Orientation(double NorthX, double NorthY, double E
 
     public static string Compass(double bearing)
     {
-        string[] names = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
+        string[] names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
         return names[(int)Math.Round(bearing / 45) % 8];
     }
 }

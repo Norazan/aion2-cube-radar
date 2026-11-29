@@ -22,10 +22,10 @@ internal static class MinimapCommand
             [
                 new ArrowFrame(0, 87, null, nameof(CubeStatus.Visible), null, false),
                 new ArrowFrame(60, 42, 14, nameof(CubeStatus.Visible), null, false),
-                new ArrowFrame(135, 120, -9, nameof(CubeStatus.OutOfView), "außer Sicht (letzte Position)", false),
-                new ArrowFrame(270, 64, null, nameof(CubeStatus.Visible), "Position 25 s alt", true),
-                new ArrowFrame(null, 64, null, nameof(CubeStatus.Visible), "Minimap nicht erkannt", false),
-                new ArrowFrame(20, 2.5, null, nameof(CubeStatus.Opening), "wird geöffnet", false),
+                new ArrowFrame(135, 120, -9, nameof(CubeStatus.OutOfView), "Out of sight (last position)", false),
+                new ArrowFrame(270, 64, null, nameof(CubeStatus.Visible), "Position 25 s old", true),
+                new ArrowFrame(null, 64, null, nameof(CubeStatus.Visible), "Minimap not detected", false),
+                new ArrowFrame(20, 2.5, null, nameof(CubeStatus.Opening), "Opening", false),
             ]);
             Console.WriteLine($"arrow samples: {arrowPng}");
             return 0;
@@ -38,7 +38,7 @@ internal static class MinimapCommand
                 cuberadar minimap <screenshot.png|folder> [--center X,Y --radius R]
                     camera direction from the minimap's view cone. Without --center the image is taken as a full game
                     screenshot and the minimap is expected where AION 2 puts it by default.
-                cuberadar minimap <screenshot.png> --find      search the top-right area for the minimap (like "Minimap suchen")
+                cuberadar minimap <screenshot.png> --find      search the top-right area for the minimap (like "Find minimap")
                 cuberadar minimap --arrow-png FILE             sample arrows as PNG (layout check)
                 """);
             return 2;

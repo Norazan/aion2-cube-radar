@@ -8,14 +8,14 @@ set tries=0
 tasklist /FI "IMAGENAME eq cuberadar.exe" 2>nul | find /I "cuberadar.exe" >nul || goto build
 set /a tries+=1
 if %tries% geq 5 (
-  echo Cube Radar laeuft noch. Bitte zuerst beenden: Rechtsklick auf das Radar-Symbol unten rechts in der Taskleiste - Beenden.
+  echo Cube Radar is still running. Right-click its tray icon and select Quit.
   exit /b 1
 )
 timeout /t 1 /nobreak >nul
 goto wait
 :build
 dotnet build "%~dp0src\CubeRadar.Cli\CubeRadar.Cli.csproj" -c Release -v q -nologo >nul 2>&1 || (
-  echo Build fehlgeschlagen. Details: dotnet build src\CubeRadar.Cli -c Release
+  echo Build failed. For details, run: dotnet build src\CubeRadar.Cli -c Release
   exit /b 1
 )
 start "Cube Radar" /min "%EXE%" radar --overlay-only
