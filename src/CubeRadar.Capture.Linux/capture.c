@@ -98,10 +98,15 @@ int main(int argc, char **argv)
     pcap_t *device = pcap_create(argv[1], error);
     if (!device)
         return fail(error);
-    pcap_set_snaplen(device, 262144);
-    pcap_set_timeout(device, 100);
-    pcap_set_buffer_size(device, 16 * 1024 * 1024);
-    int rc = capture(device, filter);
+    int rc;
+    if ((rc = pcap_set_snaplen(device, 262144)) != 0 ||
+        (rc = pcap_set_timeout(device, 100)) != 0 ||
+        (rc = pcap_set_buffer_size(device, 16 * 1024 * 1024)) != 0) {
+        fprintf(stderr, "Could not configure capture interface %s: %s\n", argv[1], pcap_statustostr(rc));
+        pcap_close(device);
+        return 2;
+    }
+    rc = capture(device, filter);
     pcap_close(device);
     return rc;
 }
