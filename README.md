@@ -66,6 +66,10 @@ Sende-Radius ≈ 100 m). Die eigene Position kommt aus vier ereignisgebundenen Q
 | `captures/` | Aufnahmen (nicht im Git) |
 | `ref/` | Referenz-Repos (nur gelesen, nicht im Git) |
 
+## Linux
+
+[Native Linux installation and development](docs/LINUX.md) covers the GTK radar, libpcap helper, and replay.
+
 ## Bauen und testen
 
 ```powershell

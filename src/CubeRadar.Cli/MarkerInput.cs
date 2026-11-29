@@ -17,7 +17,7 @@ internal sealed class MarkerInput : IDisposable
         _session = session;
         _bindings = bindings;
         _beep = beep;
-        if (bindings.Count > 0) _hotkeys = new GlobalHotkeys(bindings, b => Mark(b.Label, null, "hotkey", Tones[IndexOf(b) % Tones.Length]));
+        if (OperatingSystem.IsWindows() && bindings.Count > 0) _hotkeys = new GlobalHotkeys(bindings, b => Mark(b.Label, null, "hotkey", Tones[IndexOf(b) % Tones.Length]));
 
         var console = new Thread(() =>
         {
@@ -57,7 +57,7 @@ internal sealed class MarkerInput : IDisposable
         var m = new Marker(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), label, text, via);
         _session.AddMarker(m);
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] MARKER {label}{(string.IsNullOrEmpty(text) ? "" : $" \"{text}\"")} ({via})");
-        if (_beep) Task.Run(() => Console.Beep(tone, 150));
+        if (_beep) Task.Run(() => { if (OperatingSystem.IsWindows()) Console.Beep(tone, 150); });
     }
 
     private int IndexOf(GlobalHotkeys.Binding b)

@@ -1,5 +1,5 @@
 // Derived from cyberbadger6969/aion2-dps-meter @ 414de5c (GPL-3.0), src/AionMeter.Core/Capture/GameProcessLocator.cs.
-// Changes: namespace only.
+// Changes: namespace and dispatch to Linux /proc discovery.
 using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -8,13 +8,14 @@ namespace CubeRadar.Core.Capture;
 
 public readonly record struct GameConnection(IPAddress LocalIp, ushort LocalPort, IPAddress RemoteIp, ushort RemotePort);
 
-/// <summary>Finds the running AION 2 client and the TCP connections it owns (via the Windows TCP table).</summary>
-public static class GameProcessLocator
+/// <summary>Finds the running AION 2 client and the TCP connections it owns on Windows and Linux.</summary>
+public static partial class GameProcessLocator
 {
     public static readonly string[] ProcessNames = ["AION2", "Aion2", "AION2-Win64-Shipping", "Aion2-Win64-Shipping"];
 
     public static int[] FindGameProcessIds()
     {
+        if (OperatingSystem.IsLinux()) return FindLinuxProcessIds();
         var ids = new HashSet<int>();
         foreach (var name in ProcessNames)
         {
@@ -27,9 +28,10 @@ public static class GameProcessLocator
         return ids.ToArray();
     }
 
-    /// <summary>Established IPv4 connections of the given processes, excluding plain web traffic (80/443).</summary>
+    /// <summary>Established TCP connections (IPv4 on Windows) of the given processes, excluding plain web traffic (80/443).</summary>
     public static List<GameConnection> FindConnections(IReadOnlyCollection<int> pids)
     {
+        if (OperatingSystem.IsLinux()) return FindLinuxConnections(pids);
         var result = new List<GameConnection>();
         if (pids.Count == 0) return result;
 

@@ -10,21 +10,28 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+#if WINDOWS
 // A downloaded update, started by the old radar to take its place (see Updater).
 if (args is [Updater.InstallFlag, .. var install]) return Updater.RunInstaller(install);
+#endif
 
-AppPaths.Init();
-var book = File.Exists(AppPaths.Config("opcodes.json")) ? OpcodeBook.Load(AppPaths.Config("opcodes.json")) : OpcodeBook.Empty;
+OpcodeBook book;
 
+#if WINDOWS
 // The updater restarts the new exe with the previous arguments plus --after-update.
 var afterUpdate = args.Contains(Updater.AfterUpdateFlag);
 if (afterUpdate) args = [.. args.Where(x => x != Updater.AfterUpdateFlag)];
 
 // Double-clicked "Cube Radar.exe" (no console, no arguments): just the overlay.
 if (args.Length == 0 && !NativeConsole.HasConsole) args = ["radar", "--overlay-only"];
+#else
+const bool afterUpdate = false;
+#endif
 
 try
 {
+    AppPaths.Init();
+    book = File.Exists(AppPaths.Config("opcodes.json")) ? OpcodeBook.Load(AppPaths.Config("opcodes.json")) : OpcodeBook.Empty;
     return args.FirstOrDefault() switch
     {
         "devices" => Devices(),
@@ -33,7 +40,9 @@ try
         "dump" when args.Length > 1 => DumpFile(args[1], args[2..], writeJsonl: true),
         "census" when args.Length > 1 => DumpFile(args[1], args[2..], writeJsonl: false),
         "radar" => RadarCommand.Run(args[1..], book, afterUpdate),
+#if WINDOWS
         "minimap" => MinimapCommand.Run(args[1..]),
+#endif
         "--version" => Print(DumpSession.Version),
         "--quit" => Quit(),
         _ => Usage(),
@@ -44,7 +53,7 @@ catch (Exception ex) when (!NativeConsole.HasConsole && ex is not FormatExceptio
     NativeConsole.Notify($"Cube Radar wurde wegen eines Fehlers beendet:\n\n{ex.GetType().Name}: {ex.Message}\n\nDaten und Log: {AppPaths.DataRoot}");
     return 1;
 }
-catch (FormatException ex)
+catch (Exception ex) when (ex is FormatException or IOException or SharpPcap.PcapException or DllNotFoundException or TypeInitializationException)
 {
     Console.Error.WriteLine(ex.Message);
     return 2;
@@ -52,18 +61,31 @@ catch (FormatException ex)
 
 int Usage()
 {
+#if WINDOWS
+    const string desktopOptions = """
+                --no-overlay       disable the mini radar (Ctrl+Shift+F10/F11/F12: toggle/settings/range)
+                --overlay-only     show only the floating radar and tray icon
+            cuberadar minimap <png|folder> [options]  inspect the camera direction from screenshots
+        """;
+    var markerOptions = $"--hotkeys SPEC     marker hotkeys, default: {GlobalHotkeys.DefaultSpec}";
+#else
+    const string desktopOptions = """
+                --no-overlay       disable the floating X11/XWayland radar
+                --software-rendering  disable WebKit hardware acceleration
+        """;
+    const string markerOptions = "Linux marker input uses the console.";
+#endif
     Console.WriteLine($"""
-        cuberadar {DumpSession.Version} - passive AION 2 frame dumper (Npcap)
+        cuberadar {DumpSession.Version} - passive AION 2 frame dumper
 
-        cuberadar devices                          list Npcap adapters
+        cuberadar devices                          list capture interfaces
         cuberadar conns                            the AION 2 processes and their TCP connections
         cuberadar dump live [options]              capture live into captures/<date_time>/:
                                                    raw.pcapng, frames.jsonl, markers.jsonl, census.json/.txt
             --out DIR          session root (default: <project>/captures)
-            --device NAME      force an Npcap adapter (see 'devices'); default: the one carrying the game
+            --device NAME      force a capture interface (see 'devices'); default: the one carrying the game
             --seconds N        stop after N seconds (default: until 'q' or Ctrl+C)
-            --hotkeys SPEC     marker hotkeys, default:
-                               {GlobalHotkeys.DefaultSpec}
+            {markerOptions}
             --no-hotkeys       console markers only
             --no-beep          no confirmation beep for markers
             --no-heartbeat     leave heartbeat frames out of frames.jsonl (still counted)
@@ -74,20 +96,15 @@ int Usage()
         cuberadar census <file.pcap|.pcapng>       opcode census and stream health only
         cuberadar radar [options]                  live Hidden Cube radar on http://127.0.0.1:5313
             --port N           web port (default 5313)
-            --device NAME      force an Npcap adapter
+            --device NAME      force a capture interface
             --faction NAME     own faction: Auto, Elyos or Asmodian (saved; also in settings)
             --replay FILE      feed a recorded .pcap/.pcapng instead of live capture
             --speed X          replay speed factor (default 1; 0 = as fast as possible)
             --stop-at S        stop feeding the replay S seconds into the capture (inspect that moment)
             --no-record        do not record raw.pcapng into captures/radar_<date_time>/
-            --no-hotkeys, --hotkeys SPEC, --no-beep   as for 'dump live' (beep also on new cubes)
+            --no-hotkeys, --no-beep   as for 'dump live'
             --no-browser       do not open the browser
-            --no-overlay       no mini radar overlay (Ctrl+Shift+F10 on/off, F11 settings: drag it while they are
-                               open, F12 range)
-            --overlay-only     only the overlay: no browser, console hidden (log in the session folder);
-                               tray icon to open the web view or quit
-        cuberadar minimap <png|folder> [options]   camera direction from the minimap's view cone on screenshots
-                                                   (arrow mode); --find, --center X,Y, --radius R, --arrow-png FILE
+        {desktopOptions}
         cuberadar --quit                           ask the running radar to close (like "Beenden" in the tray)
         cuberadar --version                        print the version
 
@@ -104,6 +121,7 @@ int Print(string s)
 
 int Quit()
 {
+#if WINDOWS
     EventWaitHandle? signal;
     try
     {
@@ -121,10 +139,14 @@ int Quit()
     using (signal) signal.Set();
     Console.WriteLine("asked the radar to quit");
     return 0;
+#else
+    return LinuxLifecycle.RequestQuit();
+#endif
 }
 
 int Devices()
 {
+    LiveSniffer.RequireCaptureLibrary();
     foreach (var (name, desc) in LiveSniffer.ListDevices()) Console.WriteLine($"{desc,-60} {name}");
     return 0;
 }
@@ -145,6 +167,7 @@ int DumpFile(string path, string[] a, bool writeJsonl)
         Console.Error.WriteLine($"not found: {path}");
         return 2;
     }
+    LiveSniffer.RequireCaptureLibrary();
     var options = ParseDumpOptions(a);
     var dir = Opt(a, "--out") ?? Path.GetDirectoryName(Path.GetFullPath(path))!;
     Directory.CreateDirectory(dir);
@@ -175,11 +198,14 @@ int DumpFile(string path, string[] a, bool writeJsonl)
 
 int DumpLive(string[] a)
 {
-    if (!LiveSniffer.IsNpcapInstalled())
+#if !WINDOWS
+    if (a.Contains("--hotkeys"))
     {
-        Console.Error.WriteLine("Npcap is not installed (https://npcap.com).");
+        Console.Error.WriteLine("Global hotkeys require the Windows desktop build. Use console markers on Linux.");
         return 2;
     }
+#endif
+    using var stop = new ManualResetEventSlim();
     var options = ParseDumpOptions(a);
     var root = Opt(a, "--out") ?? AppPaths.Captures;
     var dir = Path.Combine(root, DateTime.Now.ToString("yyyyMMdd_HHmmss"));
@@ -193,11 +219,21 @@ int DumpLive(string[] a)
     session.Jsonl!.Session("live", Opt(a, "--device") ?? "auto", DumpSession.Version);
     session.FlowLocked += f => Log($"game stream {f.Id}: {f.Key}{(f.Aligned ? " (from SYN)" : " (joined mid-stream)")}");
 
+#if WINDOWS
+    LiveSniffer.RequireCaptureLibrary();
     using var sniffer = new LiveSniffer(new LiveSnifferOptions { DeviceName = Opt(a, "--device") });
     sniffer.PacketArrived += (raw, dev) => session.OnPacket(raw, dev.Name, LiveSniffer.Describe(dev));
     sniffer.StatusChanged += st => Log(st + (sniffer.Filter is { } f ? $" · filter: {f}" : ""));
+#else
+    using var sniffer = new LinuxCapture(Opt(a, "--device"));
+    sniffer.PacketArrived += (raw, name, description) => session.OnPacket(raw, name, description);
+    sniffer.StatusChanged += Log;
+#endif
 
-    using var stop = new ManualResetEventSlim();
+#if !WINDOWS
+    using var terminate = LinuxLifecycle.OnTerminate(stop.Set);
+    sniffer.Exited += stop.Set;
+#endif
     Console.CancelKeyPress += (_, e) =>
     {
         e.Cancel = true;
@@ -211,7 +247,7 @@ int DumpLive(string[] a)
     sniffer.Start();
     var started = DateTime.UtcNow;
     var lastStats = DateTime.UtcNow;
-    while (!stop.Wait(5_000))
+    while (!stop.Wait(seconds > 0 ? (int)Math.Min(5_000, seconds * 1000L) : 5_000))
     {
         var line = session.Read(x =>
         {
@@ -223,13 +259,13 @@ int DumpLive(string[] a)
                    $"resyncs {flows.Sum(f => f.Decoder.Resyncs)} · gaps {flows.Sum(f => f.Reassembler.Gaps)} · markers {c.Markers}";
         });
         var health = sniffer.Health();
-        Log(line + (health is { } h ? $" · npcap drops {h.Dropped}" : ""));
+        Log(line + (health is { } h ? $" · capture drops {h.Dropped}" : ""));
         if (DateTime.UtcNow - lastStats > TimeSpan.FromSeconds(10))
         {
             session.WriteStats(health);
             lastStats = DateTime.UtcNow;
         }
-        if (seconds > 0 && DateTime.UtcNow - started > TimeSpan.FromSeconds(seconds)) break;
+        if (seconds > 0 && DateTime.UtcNow - started >= TimeSpan.FromSeconds(seconds)) break;
     }
 
     var npcap = sniffer.Health();
@@ -238,6 +274,9 @@ int DumpLive(string[] a)
     File.WriteAllText(Path.Combine(dir, "census.txt"), report);
     Console.WriteLine(report);
     Console.WriteLine($"session: {dir}");
+#if !WINDOWS
+    if (sniffer.Failed) return 2;
+#endif
     return 0;
 }
 

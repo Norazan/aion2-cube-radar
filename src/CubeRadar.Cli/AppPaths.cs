@@ -31,6 +31,21 @@ internal static class AppPaths
 
     public static void Init()
     {
+#if !WINDOWS
+        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        if (!Path.IsPathFullyQualified(dataHome ?? ""))
+            dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        DataRoot = Path.Combine(dataHome!, "cuberadar");
+        AssetRoot = Path.Combine(DataRoot, "app", typeof(AppPaths).Assembly.GetName().Version?.ToString(3) ?? "0");
+        SingleExe = true;
+        Unpack(AssetRoot, "config/");
+        WebRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (!File.Exists(Path.Combine(WebRoot, "index.html")))
+        {
+            Unpack(AssetRoot, "wwwroot/");
+            WebRoot = Path.Combine(AssetRoot, "wwwroot");
+        }
+#else
         var unpacked = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CubeRadar", "app",
             typeof(AppPaths).Assembly.GetName().Version?.ToString(3) ?? "0");
         foreach (var start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
@@ -57,6 +72,7 @@ internal static class AppPaths
             Unpack(unpacked, "wwwroot/");
             WebRoot = Path.Combine(unpacked, "wwwroot");
         }
+#endif
     }
 
     /// <summary>Writes embedded files with the given prefix below <paramref name="root"/> (only files that changed).</summary>
@@ -79,16 +95,22 @@ internal static class AppPaths
 /// <summary>Whether this process has a console (the console build, or started from a terminal).</summary>
 internal static class NativeConsole
 {
+#if WINDOWS
     public static bool HasConsole => GetConsoleWindow() != IntPtr.Zero;
+#else
+    public static bool HasConsole => true;
+#endif
 
     /// <summary>Shows a message where the user can see it: the console, or a message box when there is none.</summary>
     public static void Notify(string message, bool error = true)
     {
         if (error) Console.Error.WriteLine(message);
         else Console.WriteLine(message);
+#if WINDOWS
         if (!HasConsole)
             System.Windows.Forms.MessageBox.Show(message, "Cube Radar", System.Windows.Forms.MessageBoxButtons.OK,
                 error ? System.Windows.Forms.MessageBoxIcon.Warning : System.Windows.Forms.MessageBoxIcon.Information);
+#endif
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]

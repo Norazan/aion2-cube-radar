@@ -191,3 +191,9 @@ a { color: var(--me); }
   header { padding: 10px 16px; }
   .view { padding: 10px 16px; }
 }
+
+/* The compact desktop HUD shares the main canvas renderer and WebSocket. */
+html.hud, .hud body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+.hud body > header, .hud #warnings, .hud aside, .hud .toolbar, .hud .legend { display: none !important; }
+.hud main, .hud .view { display: block; width: 100%; height: 100%; padding: 0; margin: 0; border: 0; background: transparent; }
+.hud #canvas { width: 100%; height: 100%; min-height: 0; background: rgba(12, 15, 19, .83); }

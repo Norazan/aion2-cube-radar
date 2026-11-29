@@ -46,6 +46,22 @@ public sealed class LiveSniffer : IDisposable
         File.Exists(Path.Combine(Environment.SystemDirectory, "Npcap", "wpcap.dll")) ||
         File.Exists(Path.Combine(Environment.SystemDirectory, "wpcap.dll"));
 
+    public static string MissingCaptureLibrary => OperatingSystem.IsLinux()
+        ? "libpcap is required. Install libpcap0.8t64 (Debian/Ubuntu), libpcap (Fedora/Arch), or your distribution's equivalent."
+        : "Npcap is not installed (https://npcap.com).";
+
+    public static void RequireCaptureLibrary()
+    {
+        try
+        {
+            _ = Pcap.LibpcapVersion;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException { InnerException: DllNotFoundException })
+        {
+            throw new IOException(MissingCaptureLibrary, ex);
+        }
+    }
+
     public static IReadOnlyList<(string Name, string Description)> ListDevices() =>
         CaptureDeviceList.Instance.OfType<LibPcapLiveDevice>().Select(d => (d.Name, Describe(d))).ToList();
 
@@ -100,7 +116,7 @@ public sealed class LiveSniffer : IDisposable
             }
             catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException)
             {
-                SetStatus("Npcap is not installed (npcap.com)");
+                SetStatus(MissingCaptureLibrary);
             }
             catch (PcapException ex)
             {

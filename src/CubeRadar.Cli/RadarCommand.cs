@@ -38,6 +38,13 @@ internal static class RadarCommand
         var speed = Opt("--speed") is { } sp ? double.Parse(sp, CultureInfo.InvariantCulture) : 1.0;
         var stopAt = Opt("--stop-at") is { } sa ? double.Parse(sa, CultureInfo.InvariantCulture) : double.MaxValue;
         var beep = !a.Contains("--no-beep");
+#if !WINDOWS
+        if (a.Any(x => x is "--overlay-only" or "--overlay-png" or "--settings-png" or "--hotkeys"))
+        {
+            Console.Error.WriteLine("These options require the Windows desktop build. On Linux use the web dashboard.");
+            return 2;
+        }
+#endif
         var overlayOnly = a.Contains("--overlay-only");
         if (overlayOnly && a.Contains("--no-overlay"))
         {
@@ -52,10 +59,14 @@ internal static class RadarCommand
         void Tell(string message)
         {
             Console.Error.WriteLine(message);
+#if WINDOWS
             if (overlayOnly || !NativeConsole.HasConsole)
                 System.Windows.Forms.MessageBox.Show(message, "Cube Radar", System.Windows.Forms.MessageBoxButtons.OK,
                     System.Windows.Forms.MessageBoxIcon.Information);
+#endif
         }
+        if (replay is not null) LiveSniffer.RequireCaptureLibrary();
+#if WINDOWS
         if (replay is null && !LiveSniffer.IsNpcapInstalled())
         {
             Tell("Npcap ist nicht installiert.\n\nBitte von https://npcap.com herunterladen, mit den Standardoptionen installieren " +
@@ -76,7 +87,20 @@ internal static class RadarCommand
         }
         if (replay is null && !firstInstance) return AlreadyRunning();
 
+#endif
+        using var stop = new ManualResetEventSlim();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            stop.Set();
+        };
+#if !WINDOWS
+        using var terminate = LinuxLifecycle.OnTerminate(stop.Set);
+        using var quitSignal = replay is null ? new LinuxLifecycle(stop.Set) : null;
+#endif
+
         var settings = RadarSettings.Load(Path.Combine(AppPaths.DataDir, "settings.json"));
+#if WINDOWS
         // Admin rights let the overlay see Alt in the elevated game (see Elevation). Declined: go on without them.
         if (replay is null && overlayOnly && settings.OverlayHideInMenus && settings.OverlayAdminRights && !Elevation.IsElevated)
         {
@@ -85,9 +109,13 @@ internal static class RadarCommand
             if (!WaitFor(instance, TimeSpan.FromSeconds(3))) return AlreadyRunning();
         }
 
+#endif
+
         var cfg = RadarConfig.Load(AppPaths.Config("radar.json"), AppPaths.Config("cubes.json"), AppPaths.DataRoot);
         var spots = SpotIndex.TryLoad(cfg.SpotsCsv);
+#if WINDOWS
         var overlayPng = Opt("--overlay-png");
+#endif
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         using var store = new SqliteRadarStore(
             replay is null ? Path.Combine(AppPaths.DataDir, "radar.db") : Path.Combine(Path.GetTempPath(), $"cuberadar_replay_{stamp}.db"),
@@ -120,18 +148,18 @@ internal static class RadarCommand
         session.Tap = (GameFlow f, in FrameMeta m, ReadOnlySpan<byte> body) => engine.OnFrame(f.TimeMs, m.Opcode, body);
         session.FlowLocked += f => Log($"game stream {f.Id}: {f.Key}");
 
-        using var stop = new ManualResetEventSlim();
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            stop.Set();
-        };
+#if WINDOWS
         // "cuberadar --quit" asks the live radar to close, like "Beenden" in the tray.
         using var quitSignal = replay is null ? Elevation.SharedEvent(QuitSignalName) : null;
         if (quitSignal is not null)
             ThreadPool.RegisterWaitForSingleObject(quitSignal, (_, _) => stop.Set(), null, Timeout.Infinite, executeOnlyOnce: true);
+        using LiveSniffer? sniffer = replay is null
+            ? new LiveSniffer(new LiveSnifferOptions { DeviceName = Opt("--device") })
+            : null;
+#else
+        using LinuxCapture? sniffer = replay is null ? new LinuxCapture(Opt("--device")) : null;
+#endif
 
-        LiveSniffer? sniffer = null;
         var replayState = "";
         object CaptureView() => new
         {
@@ -150,11 +178,14 @@ internal static class RadarCommand
         // shutdown timeout (the browser never closes its WebSocket by itself).
         using var closing = new CancellationTokenSource();
 
+#if WINDOWS
         void PlayCubeSound()
         {
             if (CubeSound.Play(settings.SoundFile, settings.SoundVolumePct) is { } note) Log(note);
         }
         if (beep) CubeSound.Prepare(); // listed in the Windows volume mixer before the first cube
+
+#endif
 
         void SetNorth(string north)
         {
@@ -176,7 +207,9 @@ internal static class RadarCommand
             Log($"CUBE {c.ObjectId} template {c.Template} {c.Zone} at ({c.X:0}, {c.Y:0}, {c.Z:0})" +
                 (c.FirstDistance is { } d ? $" · {d / Units.PerMetre:0} m away" : "") +
                 (c.CreatedMs > 0 ? $" · exists for {Math.Max(0, (c.FirstSeenMs - c.CreatedMs) / 1000)} s" : ""));
+#if WINDOWS
             if (beep && settings.SoundEnabled) PlayCubeSound();
+#endif
             hub.Kick();
         };
         engine.CubeChanged += c =>
@@ -199,11 +232,13 @@ internal static class RadarCommand
             hub.Kick();
             return true;
         }
+#if WINDOWS
         void HideTarget()
         {
             if (engine.HideTarget() is { } id) Log($"cube {id}: hidden by you (nearest)");
             hub.Kick();
         }
+#endif
         int UnhideCubes()
         {
             var n = engine.UnhideAll();
@@ -232,6 +267,7 @@ internal static class RadarCommand
                 }
             });
         }
+#if WINDOWS
         void SetCaptureKeepDays(int days)
         {
             settings.CaptureKeepDays = Math.Max(0, days);
@@ -247,6 +283,8 @@ internal static class RadarCommand
             Log($"cubes without news are dropped after: {(minutes > 0 ? $"{minutes} min" : "never")}");
             hub.Kick();
         }
+
+#endif
 
         // ---------------------------------------------------------------- web
         var builder = WebApplication.CreateSlimBuilder();
@@ -314,19 +352,31 @@ internal static class RadarCommand
         });
         app.StartAsync().GetAwaiter().GetResult();
         var url = $"http://127.0.0.1:{port}/";
+#if WINDOWS
         if (overlayOnly) HideConsole(dir is null ? Path.Combine(Path.GetTempPath(), $"cuberadar_{stamp}.log") : Path.Combine(dir, "radar.log"));
+#endif
         Console.WriteLine($"radar: {url}");
         if (dir is not null) Console.WriteLine($"session: {dir}");
+#if WINDOWS
         Console.WriteLine($"admin rights: {(Elevation.IsElevated ? "yes (the overlay sees Alt)" : "no")}");
+#endif
         Console.WriteLine($"cube templates: {string.Join(", ", engine.Templates.Select(t => $"{t.Template} {t.Zone} ({t.Status})"))}");
         Console.WriteLine(spots is null ? "spot list: none (optional, see config/radar.json spots_csv)" : $"spot list: {spots.All.Count} spots");
+#if WINDOWS
         if (!a.Contains("--no-browser") && !overlayOnly) TryOpen(url);
+#else
+        var panel = !a.Contains("--no-browser");
+        using var desktop = LinuxOverlay.Start(url, panel, !a.Contains("--no-overlay"),
+            a.Contains("--software-rendering"), stop.Set);
+        if (desktop is null && panel && LinuxOverlay.HasDisplay) TryOpen(url);
+#endif
 
         // ---------------------------------------------------------------- capture
         var bindings = replay is not null || a.Contains("--no-hotkeys") ? [] : GlobalHotkeys.Parse(Opt("--hotkeys") ?? GlobalHotkeys.DefaultSpec);
         using var markers = new MarkerInput(session, bindings, beep, stop.Set);
         markers.PrintHelp();
 
+#if WINDOWS
         // Only the single "Cube Radar.exe" updates itself; a build in the repository is updated with git.
         using var updater = replay is null && AppPaths.SingleExe && Environment.ProcessPath is { } exe
             ? new Updater(settings, exe, stop.Set)
@@ -369,39 +419,54 @@ internal static class RadarCommand
             updater.Start();
         }
 
-        if (replay is null)
+#endif
+        Task? replayTask = null;
+        if (sniffer is not null)
         {
-            sniffer = new LiveSniffer(new LiveSnifferOptions { DeviceName = Opt("--device") });
+#if WINDOWS
             sniffer.PacketArrived += (raw, dev) => session.OnPacket(raw, dev.Name, LiveSniffer.Describe(dev));
+#else
+            sniffer.PacketArrived += (raw, name, description) => session.OnPacket(raw, name, description);
+#endif
             sniffer.StatusChanged += st => Log(st);
             sniffer.Start();
             CleanCaptures();
         }
-        else
+        else if (replay is not null)
         {
-            Task.Run(() =>
+            replayTask = Task.Run(() =>
             {
                 replayState = "replaying";
                 var started = Stopwatch.StartNew();
                 long? first = null;
-                var n = CaptureFileSource.ReadAll(replay, raw =>
+                try
                 {
-                    var t = (long)raw.Timeval.Seconds * 1000 + (long)raw.Timeval.MicroSeconds / 1000;
-                    first ??= t;
-                    if (t - first.Value > stopAt * 1000) return; // hold the state at this point of the capture
-                    if (speed > 0)
+                    var n = CaptureFileSource.ReadAll(replay, raw =>
                     {
-                        var wait = (t - first.Value) / speed - started.ElapsedMilliseconds;
-                        if (wait > 0) Thread.Sleep(TimeSpan.FromMilliseconds(Math.Min(wait, 60_000)));
+                        var t = (long)raw.Timeval.Seconds * 1000 + (long)raw.Timeval.MicroSeconds / 1000;
+                        first ??= t;
+                        if (t - first.Value > stopAt * 1000) return; // hold the state at this point of the capture
+                        if (speed > 0)
+                        {
+                            var wait = (t - first.Value) / speed - started.ElapsedMilliseconds;
+                            if (wait > 0 && closing.Token.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(Math.Min(wait, 60_000)))) return;
+                        }
+                        session.OnPacket(raw, "replay");
+                    }, closing.Token);
+                    replayState = $"replay finished ({n:N0} packets)";
+                    Log(replayState + " · press q + Enter to quit");
+#if WINDOWS
+                    if (overlayPng is not null)
+                    {
+                        OverlayRenderer.SavePng(overlayPng, engine.Snapshot(), settings.OverlayRangeM);
+                        Log($"overlay frame: {overlayPng}");
                     }
-                    session.OnPacket(raw, "replay");
-                });
-                replayState = $"replay finished ({n:N0} packets)";
-                Log(replayState + " · press q + Enter to quit");
-                if (overlayPng is not null)
+#endif
+                }
+                catch (Exception ex) when (ex is IOException or SharpPcap.PcapException)
                 {
-                    OverlayRenderer.SavePng(overlayPng, engine.Snapshot(), settings.OverlayRangeM);
-                    Log($"overlay frame: {overlayPng}");
+                    replayState = $"replay failed: {ex.Message}";
+                    Log(replayState);
                 }
                 hub.Kick();
             });
@@ -426,16 +491,19 @@ internal static class RadarCommand
             action();
             steps.Add($"{name} {shutdown.ElapsedMilliseconds - t} ms");
         }
+#if WINDOWS
         Step("overlay", () =>
         {
             overlayKeys?.Dispose();
             overlay?.Shutdown();
             CubeSound.Close();
         });
+#endif
         Step("capture", () =>
         {
             sniffer?.Stop();
-            sniffer?.Dispose();
+            closing.Cancel();
+            replayTask?.GetAwaiter().GetResult();
         });
         Step("web", () =>
         {
@@ -458,6 +526,7 @@ internal static class RadarCommand
 
     private static void Log(string message) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {message}");
 
+#if WINDOWS
     /// <summary>Waits until the other radar releases the single-instance lock (or ends without releasing it).</summary>
     private static bool WaitFor(Mutex instance, TimeSpan timeout)
     {
@@ -487,11 +556,17 @@ internal static class RadarCommand
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int cmdShow);
 
+#endif
+
     private static void TryOpen(string url)
     {
         try
         {
+#if WINDOWS
             Elevation.Open(url);
+#else
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+#endif
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -530,7 +605,7 @@ internal static class RadarCommand
             {
                 try
                 {
-                    await Task.WhenAny(_kick.WaitAsync(_cts.Token), Task.Delay(500, _cts.Token));
+                    await _kick.WaitAsync(500, _cts.Token);
                 }
                 catch (OperationCanceledException)
                 {

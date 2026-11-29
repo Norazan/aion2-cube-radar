@@ -16,12 +16,13 @@ const COLORS = {};
 for (const k of ["visible", "out", "opening", "gone", "me", "spot", "hist", "text", "muted", "line", "enemy"])
   COLORS[k] = getComputedStyle(document.documentElement).getPropertyValue("--" + k).trim();
 
+const hud = document.documentElement.classList?.contains("hud");
 const ui = {
-  mode: localStorage.getItem("mode") || "radar",
-  range: Number(localStorage.getItem("range") || 200),
+  mode: hud ? "radar" : localStorage.getItem("mode") || "radar",
+  range: hud ? 120 : Number(localStorage.getItem("range") || 200),
   sound: false,
   enemies: localStorage.getItem("enemies") !== "0",
-  notify: localStorage.getItem("notify") === "1" && "Notification" in window && Notification.permission === "granted",
+  notify: !hud && localStorage.getItem("notify") === "1" && "Notification" in window && Notification.permission === "granted",
 };
 let msg = null;            // last pushed state
 let receivedAt = 0;

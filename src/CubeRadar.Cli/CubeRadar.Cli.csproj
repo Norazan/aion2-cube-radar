@@ -4,16 +4,26 @@
     <OutputType>Exe</OutputType>
     <!-- tools\package.ps1 builds the shared "Cube Radar.exe" as a Windows app without a console window. -->
     <OutputType Condition="'$(CubeRadarWindowsApp)' == 'true'">WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0;net10.0-windows</TargetFrameworks>
+    <TargetFrameworks Condition="'$(OS)' != 'Windows_NT' and '$(EnableWindowsTargeting)' != 'true'">net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>cuberadar</AssemblyName>
     <Version>0.11.0</Version>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationIcon>..\..\assets\cuberadar.ico</ApplicationIcon>
+    <UseWindowsForms Condition="'$(TargetFramework)' == 'net10.0-windows'">true</UseWindowsForms>
+    <ApplicationIcon Condition="'$(TargetFramework)' == 'net10.0-windows'">..\..\assets\cuberadar.ico</ApplicationIcon>
     <Product>Cube Radar</Product>
     <AssemblyTitle>Cube Radar</AssemblyTitle>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <None Update="linux/desktop.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Compile Remove="ArrowWindow.cs;CubeSound.cs;Elevation.cs;MinimapCommand.cs;MinimapHeading.cs;OverlayWindow.cs;SettingsForm.cs;Updater.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Compile Remove="LinuxCapture.cs;LinuxLifecycle.cs;LinuxOverlay.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- WinForms is only used by the overlay; keep its names (Orientation, Timer, …) out of the global namespace. -->

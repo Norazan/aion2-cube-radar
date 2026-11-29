@@ -18,7 +18,7 @@ foreach ($p in $stage, $publish) { if (Test-Path $p) { Remove-Item $p -Recurse -
 New-Item -ItemType Directory -Force $stage | Out-Null
 
 # WinExe: no console window; everything the radar prints goes to radar.log, problems show as message boxes.
-dotnet publish $cli -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:CubeRadarWindowsApp=true `
+dotnet publish $cli -c Release -f net10.0-windows -r win-x64 --self-contained true -p:PublishSingleFile=true -p:CubeRadarWindowsApp=true `
     -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o $publish --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 
